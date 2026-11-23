@@ -840,6 +840,17 @@ input:focus, select:focus {
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
 }
 
+/* Regla estricta para garantizar que todo modal con clase .hidden se oculte siempre */
+.modal-backdrop.hidden,
+#zones-modal.hidden,
+#settings-modal.hidden,
+#pin-modal.hidden,
+#worker-pin-modal.hidden,
+#clock-modal.hidden,
+#print-modal.hidden {
+  display: none !important;
+}
+
 /* Botón con una X arriba a la derecha para cerrar ventanitas modales */
 .modal-close-btn {
   position: absolute;
@@ -2975,8 +2986,13 @@ input:focus, select:focus {
    ADAPTACIÓN MÓVIL ESTÁTICA Y CENTRADA DEL MODAL DE ZONAS (100% FIJO APP-LIKE)
    ============================================================================= */
 @media (max-width: 768px) {
-  /* Contenedor Modal: Completamente fijo, sin rebote ni desplazamiento lateral web */
-  #zones-modal {
+  /* Si está oculto, nunca mostrar en móvil */
+  #zones-modal.hidden {
+    display: none !important;
+  }
+
+  /* Contenedor Modal: Completamente fijo, sin rebote ni desplazamiento lateral web cuando esté abierto */
+  #zones-modal:not(.hidden) {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
@@ -2989,6 +3005,19 @@ input:focus, select:focus {
     touch-action: none !important;
     overscroll-behavior: none !important;
     overflow: hidden !important;
+  }
+
+  /* Botón X de cerrar modal cómodo para pulsar en móvil */
+  .modal-close-btn {
+    width: 38px !important;
+    height: 38px !important;
+    top: 10px !important;
+    right: 10px !important;
+    background: #f1f5f9 !important;
+    border: 1.5px solid #cbd5e1 !important;
+    z-index: 30 !important;
+    touch-action: manipulation !important;
+    cursor: pointer !important;
   }
 
   /* Tarjeta del modal: Fija, centrada, con scroll vertical suave sin bamboleo */

@@ -101,6 +101,7 @@ async function openZonesModal() {
     dateInput.value = formatZonesDateKey(selectedZonesDate);
   }
 
+  modal.style.display = 'flex';
   modal.classList.remove('hidden');
   lockBodyScroll();
 
@@ -112,6 +113,7 @@ function closeZonesModal() {
   const modal = document.getElementById('zones-modal');
   if (!modal) return;
   modal.classList.add('hidden');
+  modal.style.display = 'none';
   unlockBodyScroll();
 }
 
@@ -250,12 +252,18 @@ function classifyAssignmentToShifts(assign) {
 
 // Carga las asignaciones de la fecha seleccionada
 async function loadZonesForCurrentDate() {
-  if (!activeRestaurant) return;
   const dateKey = formatZonesDateKey(selectedZonesDate);
   const titleEl = document.getElementById('zones-display-date');
   if (titleEl) {
     titleEl.textContent = formatZonesDateTitle(selectedZonesDate);
   }
+
+  const dateInput = document.getElementById('zones-date-input');
+  if (dateInput && !dateInput.value) {
+    dateInput.value = dateKey;
+  }
+
+  if (!activeRestaurant) return;
 
   try {
     const rawData = await dbGetDailyZones(activeRestaurant.id, dateKey);

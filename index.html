@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
 
-  <link rel="stylesheet" href="styles.css?v=2.7">
+  <link rel="stylesheet" href="styles.css?v=2.8">
   <!-- Firebase SDK v10 (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
@@ -555,7 +555,7 @@
   </div>
 
   <!-- MODAL 5: CUADRANTE DIARIO DE ZONAS Y PUESTOS (PDF WHATSAPP) -->
-  <div id="zones-modal" class="modal-backdrop hidden">
+  <div id="zones-modal" class="modal-backdrop hidden" onclick="if(event.target === this) closeZonesModal()">
     <div class="modal-card modal-card-zones">
       <button type="button" class="modal-close-btn" onclick="closeZonesModal()" aria-label="Cerrar" title="Cerrar">
         <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -643,14 +643,14 @@
   <div id="toast" class="toast hidden"></div>
 
   <!-- Módulos de la Aplicación -->
-  <script src="js/utils.js?v=2.7"></script>
-  <script src="js/state.js?v=2.7"></script>
-  <script src="js/db.js?v=2.7"></script>
-  <script src="js/auth.js?v=2.7"></script>
-  <script src="js/terminal.js?v=2.7"></script>
-  <script src="js/admin.js?v=2.7"></script>
-  <script src="js/zones.js?v=2.7"></script>
-  <script src="js/print.js?v=2.7"></script>
-  <script src="js/main.js?v=2.7"></script>
+  <script src="js/utils.js?v=2.8"></script>
+  <script src="js/state.js?v=2.8"></script>
+  <script src="js/db.js?v=2.8"></script>
+  <script src="js/auth.js?v=2.8"></script>
+  <script src="js/terminal.js?v=2.8"></script>
+  <script src="js/admin.js?v=2.8"></script>
+  <script src="js/zones.js?v=2.8"></script>
+  <script src="js/print.js?v=2.8"></script>
+  <script src="js/main.js?v=2.8"></script>
 </body>
 </html>
