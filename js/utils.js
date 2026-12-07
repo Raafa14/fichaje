@@ -183,12 +183,19 @@ function isSameDate(d1, d2) {
 function showToast(message) {
   const toast = document.getElementById('toast');
   if (!toast) return;
-  toast.textContent = message;
-  toast.classList.remove('hidden');
   clearTimeout(window._toastTimer);
+  toast.classList.remove('hidden', 'toast-in', 'toast-out');
+  void toast.offsetWidth; // reinicia la animación de entrada
+  toast.textContent = message;
+  toast.classList.add('toast-in');
+  // 3500ms en total: 3350ms visible + 150ms de salida
   window._toastTimer = setTimeout(() => {
-    toast.classList.add('hidden');
-  }, 3500);
+    toast.classList.add('toast-out');
+    window._toastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+      toast.classList.remove('toast-in', 'toast-out');
+    }, 150);
+  }, 3350);
 }
 
 // Bloqueo y desbloqueo de desplazamiento del fondo para ventanas modales en móvil

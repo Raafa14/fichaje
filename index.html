@@ -110,10 +110,10 @@
         <button type="button" id="nav-zones" class="nav-btn nav-zones-btn hidden" onclick="openZonesModal()" title="Cuadrante Diario de Zonas y Puestos (WhatsApp)" style="display: none !important;">
           <svg class="flat-svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg><span class="nav-text">Cuadrante Zonas</span>
         </button>
-        <button type="button" id="nav-admin" class="nav-btn nav-admin-btn" onclick="requestAdminAccess()" title="Control Semanal">
+        <button type="button" id="nav-admin" class="nav-btn" onclick="requestAdminAccess()" title="Control Semanal">
           <svg class="flat-svg-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span class="nav-text">Control Semanal</span>
         </button>
-        <button type="button" id="nav-settings" class="nav-btn nav-settings-btn" onclick="openSettingsModal()" title="Ajustes del Restaurante">
+        <button type="button" id="nav-settings" class="nav-btn" onclick="openSettingsModal()" title="Ajustes del Restaurante">
           <svg class="flat-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span class="nav-text">Ajustes</span>
         </button>
       </nav>
@@ -134,12 +134,12 @@
           </div>
           <div class="counter-box">
             <span id="count-off" class="counter-num">0</span>
-            <span class="counter-label">Fuera de turno</span>
+            <span class="counter-label">Fuera</span>
           </div>
         </div>
         <!-- Acceso directo Cuadrante Zonas temporalmente inhabilitado a petición del usuario (código preservado) -->
-        <div class="terminal-quick-tools hidden" style="margin-top: 12px; display: none !important; justify-content:flex-end;">
-          <button type="button" class="btn btn-outline btn-sm" onclick="openZonesModal()" style="display:inline-flex; align-items:center; gap:7px; font-weight:700; background:#ffffff;">
+        <div class="terminal-quick-tools hidden" style="display: none !important;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="openZonesModal()">
             <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
             📋 Planificar Zonas y Enviar a WhatsApp
           </button>
@@ -160,81 +160,35 @@
     <!-- SUBVISTA B: CONTROL SEMANAL PROTEGIDO (ADMIN) -->
     <main id="admin-section" class="container hidden">
       <div class="admin-toolbar no-print">
-        <button type="button" class="btn btn-secondary" onclick="showTerminalView()">
-          ← Bloquear y Volver al Terminal
+        <button type="button" class="btn btn-ghost" onclick="showTerminalView()">
+          ← Bloquear y volver
         </button>
         <div class="toolbar-actions">
           <button type="button" class="btn btn-outline" onclick="openSettingsModal()">
-            <svg class="flat-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Ajustes del Local
+            <svg class="flat-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Ajustes
           </button>
-          <button type="button" class="btn btn-accent btn-print-hub" onclick="openPrintModal()">
-            <svg class="flat-svg-icon" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Imprimir / Mandar al PC
+          <button type="button" class="btn btn-primary btn-print-hub" onclick="openPrintModal()">
+            <svg class="flat-svg-icon" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Imprimir
           </button>
         </div>
       </div>
 
       <!-- SUBPESTAÑAS DE CONTROL SEMANAL -->
-      <div class="admin-subtabs-bar no-print" style="display:flex; gap:10px; background:#ffffff; padding:6px; border-radius:14px; border:1.5px solid var(--border, #e2e8f0); box-shadow:0 2px 8px rgba(0,0,0,0.04); margin-bottom:16px;">
-        <button type="button" id="subtab-cuadrante-btn" class="admin-subtab-btn active" onclick="switchAdminSubTab('cuadrante')" style="flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 18px; border:1.5px solid #0f172a; border-radius:10px; background:#0f172a; color:#ffffff; font-weight:700; font-size:14px; cursor:pointer; transition:all 0.2s ease;">
-          <svg class="flat-svg-icon" viewBox="0 0 24 24" style="width:17px; height:17px; stroke:currentColor;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+      <div class="admin-subtabs-bar no-print" role="tablist" aria-label="Secciones de Control Semanal">
+        <button type="button" id="subtab-cuadrante-btn" class="admin-subtab-btn active" role="tab" aria-selected="true" aria-controls="subtab-cuadrante-pane" onclick="switchAdminSubTab('cuadrante')">
+          <svg class="flat-svg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           <span>Cuadrante Semanal</span>
         </button>
-        <button type="button" id="subtab-personal-btn" class="admin-subtab-btn" onclick="switchAdminSubTab('personal')" style="flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 18px; border:1.5px solid transparent; border-radius:10px; background:transparent; color:#64748b; font-weight:700; font-size:14px; cursor:pointer; transition:all 0.2s ease;">
-          <svg class="flat-svg-icon" viewBox="0 0 24 24" style="width:17px; height:17px; stroke:currentColor;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        <button type="button" id="subtab-personal-btn" class="admin-subtab-btn" role="tab" aria-selected="false" aria-controls="subtab-personal-pane" onclick="switchAdminSubTab('personal')">
+          <svg class="flat-svg-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           <span>Personal / Trabajadores</span>
-          <span id="badge-total-workers" class="admin-tab-count" style="display:none; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 6px; font-size:12px; font-weight:800; border-radius:99px; background:#f1f5f9; color:#0f172a; margin-left:6px;"></span>
+          <span id="badge-total-workers" class="admin-tab-count"></span>
         </button>
       </div>
 
-      <script>
-        function switchAdminSubTab(tabName) {
-          var cBtn = document.getElementById('subtab-cuadrante-btn');
-          var pBtn = document.getElementById('subtab-personal-btn');
-          var cPane = document.getElementById('subtab-cuadrante-pane');
-          var pPane = document.getElementById('subtab-personal-pane');
-
-          if (tabName === 'personal') {
-            if (cBtn) {
-              cBtn.classList.remove('active');
-              cBtn.style.background = 'transparent';
-              cBtn.style.color = '#64748b';
-              cBtn.style.borderColor = 'transparent';
-            }
-            if (pBtn) {
-              pBtn.classList.add('active');
-              pBtn.style.background = '#0f172a';
-              pBtn.style.color = '#ffffff';
-              pBtn.style.borderColor = '#0f172a';
-            }
-            if (cPane) cPane.classList.add('hidden');
-            if (pPane) pPane.classList.remove('hidden');
-            if (typeof renderAdminWorkersList === 'function') {
-              renderAdminWorkersList();
-            }
-          } else {
-            if (cBtn) {
-              cBtn.classList.add('active');
-              cBtn.style.background = '#0f172a';
-              cBtn.style.color = '#ffffff';
-              cBtn.style.borderColor = '#0f172a';
-            }
-            if (pBtn) {
-              pBtn.classList.remove('active');
-              pBtn.style.background = 'transparent';
-              pBtn.style.color = '#64748b';
-              pBtn.style.borderColor = 'transparent';
-            }
-            if (cPane) cPane.classList.remove('hidden');
-            if (pPane) pPane.classList.add('hidden');
-            if (typeof renderWeeklyTable === 'function') {
-              renderWeeklyTable();
-            }
-          }
-        }
-      </script>
 
       <!-- PANEL 1: CUADRANTE SEMANAL -->
-      <div id="subtab-cuadrante-pane">
+      <div id="subtab-cuadrante-pane" role="tabpanel" aria-labelledby="subtab-cuadrante-btn">
         <!-- Selector de Semanas e Historial Guardado en Firebase -->
         <section class="card no-print week-nav-card">
           <div class="week-nav-row">
@@ -244,20 +198,14 @@
               <p id="week-subtitle" class="week-subtitle-text">Registro horario semanal oficial</p>
             </div>
             <div class="week-nav-actions">
-              <button type="button" class="btn btn-outline" onclick="navigateWeek(-1)" title="Ver semana anterior">
-                ◀ Semana Anterior
+              <button type="button" class="btn btn-outline" onclick="navigateWeek(-1)" title="Ver semana anterior" aria-label="Semana anterior">
+                ‹ Anterior
               </button>
-              <button type="button" id="btn-current-week-quick" class="btn btn-secondary active-week-btn" onclick="goToCurrentWeek()">
-                Semana Actual
+              <button type="button" id="btn-current-week-quick" class="btn btn-secondary active-week-btn" onclick="goToCurrentWeek()" title="Ir a la semana actual">
+                Actual
               </button>
-              <button type="button" class="btn btn-outline" onclick="navigateWeek(1)" title="Ver semana siguiente">
-                Semana Siguiente ▶
-              </button>
-              <button type="button" class="btn btn-outline btn-clear-all-week" onclick="handleClearAllWeekHours()" title="Reiniciar todas las horas de esta semana">
-                <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Borrar Todo el Cuadrante
-              </button>
-              <button type="button" id="btn-delete-week" class="btn btn-danger-sm hidden" onclick="handleDeleteSelectedWeek()" title="Eliminar permanentemente el registro de esta semana de la base de datos">
-                <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Borrar Semana
+              <button type="button" class="btn btn-outline" onclick="navigateWeek(1)" title="Ver semana siguiente" aria-label="Semana siguiente">
+                Siguiente ›
               </button>
             </div>
           </div>
@@ -272,6 +220,14 @@
               <span>Total horas del equipo esta semana:</span>
               <strong id="week-hours-summary-num">0h 00m</strong>
             </div>
+          </div>
+          <div class="danger-zone no-print">
+            <button type="button" class="btn btn-danger-outline btn-clear-all-week" onclick="handleClearAllWeekHours()" title="Reiniciar todas las horas de esta semana">
+              <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Borrar Todo el Cuadrante
+            </button>
+            <button type="button" id="btn-delete-week" class="btn btn-danger-outline hidden" onclick="handleDeleteSelectedWeek()" title="Eliminar permanentemente el registro de esta semana de la base de datos">
+              <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Borrar Semana
+            </button>
           </div>
         </section>
 
@@ -318,7 +274,7 @@
       </div>
 
       <!-- PANEL 2: GESTIÓN DE PERSONAL / TRABAJADORES -->
-      <div id="subtab-personal-pane" class="hidden no-print">
+      <div id="subtab-personal-pane" class="hidden no-print" role="tabpanel" aria-labelledby="subtab-personal-btn">
         <!-- Añadir Nuevo Trabajador -->
         <section class="card">
           <div class="card-header">
@@ -355,7 +311,7 @@
             <table class="schedule-table workers-manage-table">
               <thead>
                 <tr>
-                  <th style="text-align: left;">Trabajador</th>
+                  <th>Trabajador</th>
                   <th>Puesto</th>
                   <th>PIN Fichaje</th>
                   <th>Estado Actual</th>
@@ -373,7 +329,7 @@
   </div>
 
   <!-- MODAL 1: CONFIRMACIÓN DE FICHAJE -->
-  <div id="clock-modal" class="modal-backdrop hidden">
+  <div id="clock-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button type="button" class="modal-close-btn" onclick="closeClockModal()" aria-label="Cerrar" title="Cerrar">
         <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -392,7 +348,7 @@
   </div>
 
   <!-- MODAL 1B: PIN PERSONAL DEL TRABAJADOR PARA FICHAR -->
-  <div id="worker-pin-modal" class="modal-backdrop hidden">
+  <div id="worker-pin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button type="button" class="modal-close-btn" onclick="closeWorkerPinModal()" aria-label="Cerrar" title="Cerrar">
         <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -412,7 +368,7 @@
   </div>
 
   <!-- MODAL 2: CREAR / VERIFICAR / CAMBIAR PIN ADMIN -->
-  <div id="pin-modal" class="modal-backdrop hidden">
+  <div id="pin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button type="button" class="modal-close-btn" onclick="closePinModal()" aria-label="Cerrar" title="Cerrar">
         <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -434,7 +390,7 @@
   </div>
 
   <!-- MODAL 4: AJUSTES DEL RESTAURANTE -->
-  <div id="settings-modal" class="modal-backdrop hidden">
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-card-large modal-settings-card">
       <button type="button" class="modal-close-btn" onclick="closeSettingsModal()" aria-label="Cerrar ventana de ajustes" title="Cerrar">
         <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -461,10 +417,10 @@
           <div class="settings-block-title">
             <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Estación de Impresión (PC)
           </div>
-          <div class="form-group checkbox-group" style="display:flex; gap:10px; align-items:flex-start;">
-            <input type="checkbox" id="settings-is-print-station" style="width:20px; height:20px; margin-top:3px; cursor:pointer;">
-            <label for="settings-is-print-station" style="cursor:pointer; display:flex; flex-direction:column; gap:4px;">
-              <span style="font-weight:700; color:var(--primary);">Activar este dispositivo como estación receptora de impresión</span>
+          <div class="form-group checkbox-group">
+            <input type="checkbox" id="settings-is-print-station">
+            <label for="settings-is-print-station">
+              <span>Activar este dispositivo como estación receptora de impresión</span>
               <span class="field-hint">
                 Marca esta casilla en el PC del restaurante que tenga conectada la impresora. Cuando envíes una orden desde el teléfono móvil, este ordenador recibirá la orden e imprimirá las hojas semanales al momento.
               </span>
@@ -493,7 +449,7 @@
   </div>
 
   <!-- MODAL 4: IMPRESIÓN REMOTA Y LOCAL -->
-  <div id="print-modal" class="modal-backdrop hidden">
+  <div id="print-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-card-print">
       <button type="button" class="modal-close-btn" onclick="closePrintModal()" aria-label="Cerrar" title="Cerrar">
         <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -548,7 +504,7 @@
         </button>
       </div>
 
-      <div class="modal-actions modal-actions-custom" style="margin-top: 16px;">
+      <div class="modal-actions modal-actions-custom">
         <button type="button" class="btn btn-secondary" onclick="closePrintModal()">Cerrar</button>
       </div>
     </div>
@@ -633,14 +589,14 @@
         </div>
       </div>
 
-      <div class="modal-actions modal-actions-custom" style="margin-top: 16px;">
+      <div class="modal-actions modal-actions-custom">
         <button type="button" class="btn btn-secondary" onclick="closeZonesModal()">Cerrar</button>
       </div>
     </div>
   </div>
 
   <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Módulos de la Aplicación -->
   <script src="js/utils.js?v=2.8"></script>

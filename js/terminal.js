@@ -71,23 +71,25 @@ function renderTerminalWorkers() {
     const entryTime = getActiveEntryTime(worker.id);
     const card = document.createElement('div');
     card.className = `worker-card ${working ? 'working' : ''}`;
+    card.dataset.workerId = worker.id;
     card.onclick = () => handleWorkerCardClockClick(worker.id);
+
+    const iconIn = '<svg class="flat-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>';
+    const iconOut = '<svg class="flat-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
 
     card.innerHTML = `
       <div class="worker-top">
         <div class="worker-info">
-          <div class="avatar">${getInitials(worker.name)}</div>
-          <div>
+          <div class="avatar" aria-hidden="true">${getInitials(worker.name)}</div>
+          <div class="worker-text">
             <div class="worker-name">${worker.name}</div>
             <div class="worker-role">${worker.role}</div>
+            <span class="status-tag"><span class="status-dot" aria-hidden="true"></span>${working ? `En turno desde ${entryTime}` : 'Fuera de turno'}</span>
           </div>
         </div>
-        <span class="status-tag">
-          ${working ? `En turno (${entryTime})` : 'Fuera de turno'}
-        </span>
       </div>
       <button type="button" class="card-action-btn">
-        ${working ? '■ Pulsa para fichar SALIDA' : '▶ Pulsa para fichar ENTRADA'}
+        ${working ? `${iconOut}Fichar salida` : `${iconIn}Fichar entrada`}
       </button>
     `;
 
@@ -268,6 +270,7 @@ function openClockConfirmation(workerId) {
   }
 
   timeBox.textContent = nowTime;
+  document.getElementById('clock-modal').dataset.action = working ? 'out' : 'in';
   document.getElementById('clock-modal').classList.remove('hidden');
   lockBodyScroll();
 }
@@ -282,6 +285,7 @@ async function confirmClockAction() {
   if (!pendingWorkerId || !activeRestaurant) return;
 
   const nowTime = getCurrentTimeHHMM();
+  const punchedId = pendingWorkerId;
   const confirmBtn = document.getElementById('clock-modal-confirm-btn');
   confirmBtn.disabled = true;
   confirmBtn.textContent = 'Guardando...';
@@ -290,6 +294,11 @@ async function confirmClockAction() {
     const msg = await dbSavePunch(activeRestaurant.id, pendingWorkerId, nowTime);
     closeClockModal();
     renderTerminalWorkers();
+    const punchedCard = document.querySelector(`.worker-card[data-worker-id="${CSS.escape(String(punchedId))}"]`);
+    if (punchedCard) {
+      punchedCard.classList.add('just-clocked');
+      punchedCard.addEventListener('animationend', (e) => { if (e.animationName === 'clockFlash') punchedCard.classList.remove('just-clocked'); });
+    }
     showToast(msg);
   } catch (err) {
     console.error('Error registrando fichaje:', err);

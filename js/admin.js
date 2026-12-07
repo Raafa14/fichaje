@@ -415,7 +415,7 @@ function renderWeeklyTable() {
     DAYS_OF_WEEK.forEach((day) => {
       const list = (workerRecord.shifts && workerRecord.shifts[day]) || [];
       if (list.length === 0) {
-        daysHtml += '<td>—</td>';
+        daysHtml += `<td data-label="${day}">—</td>`;
       } else {
         const slots = list
           .map((s) =>
@@ -424,7 +424,7 @@ function renderWeeklyTable() {
               : `<span class="shift-slot open-shift">${s.in} - Activo</span>`
           )
           .join('');
-        daysHtml += `<td>${slots}</td>`;
+        daysHtml += `<td data-label="${day}">${slots}</td>`;
       }
     });
 
@@ -439,13 +439,13 @@ function renderWeeklyTable() {
     tr.innerHTML = `
       <td>
         <strong>${workerRecord.name || wData.name}</strong><br>
-        <small style="color:#64748b">${workerRecord.role || wData.role}</small>
+        <small>${workerRecord.role || wData.role}</small>
         ${workerPinText}
       </td>
       ${daysHtml}
-      <td class="total-hours-cell">${formatDuration(totalMins)}</td>
+      <td class="total-hours-cell" data-label="Total horas">${formatDuration(totalMins)}</td>
       <td class="print-only-col"></td>
-      <td class="no-print" style="white-space: nowrap;">
+      <td class="no-print cell-actions" data-label="Acción">
         ${actionBtnHtml}
       </td>
     `;
@@ -573,12 +573,16 @@ function switchAdminSubTab(tabName) {
   if (tabName === 'personal') {
     if (cuadranteBtn) cuadranteBtn.classList.remove('active');
     if (personalBtn) personalBtn.classList.add('active');
+    if (cuadranteBtn) cuadranteBtn.setAttribute('aria-selected', 'false');
+    if (personalBtn) personalBtn.setAttribute('aria-selected', 'true');
     if (cuadrantePane) cuadrantePane.classList.add('hidden');
     if (personalPane) personalPane.classList.remove('hidden');
     renderAdminWorkersList();
   } else {
     if (cuadranteBtn) cuadranteBtn.classList.add('active');
     if (personalBtn) personalBtn.classList.remove('active');
+    if (cuadranteBtn) cuadranteBtn.setAttribute('aria-selected', 'true');
+    if (personalBtn) personalBtn.setAttribute('aria-selected', 'false');
     if (cuadrantePane) cuadrantePane.classList.remove('hidden');
     if (personalPane) personalPane.classList.add('hidden');
     renderWeeklyTable();
@@ -602,7 +606,7 @@ function renderAdminWorkersList() {
   if (!currentWorkers || currentWorkers.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" class="empty-table-cell" style="padding: 24px; text-align: center; color: #64748b;">
+        <td colspan="5" class="empty-table-cell">
           No hay trabajadores registrados en la plantilla. Añade a tu primer empleado con el formulario superior.
         </td>
       </tr>
@@ -623,27 +627,25 @@ function renderAdminWorkersList() {
       : `<span class="worker-pin-tag no-pin">Sin PIN</span>`;
 
     const statusDisplay = working
-      ? `<span class="status-tag" style="background:#d1fae5;color:#065f46;font-weight:700;">● En turno (${entryTime || ''})</span>`
+      ? `<span class="status-tag is-working">● En turno desde ${entryTime || ''}</span>`
       : `<span class="status-tag">Fuera de turno</span>`;
 
     const roleClass = workerRole === 'Encargado' ? 'role-encargado' : 'role-terraza';
     const initials = typeof getInitials === 'function' ? getInitials(workerName) : workerName.slice(0, 2).toUpperCase();
 
     tr.innerHTML = `
-      <td style="text-align: left;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div class="avatar" style="width:34px;height:34px;font-size:12px;">${initials}</div>
-          <div>
-            <strong style="color:var(--primary);font-size:14px;">${workerName}</strong>
-          </div>
+      <td>
+        <div class="worker-cell">
+          <div class="avatar">${initials}</div>
+          <strong>${workerName}</strong>
         </div>
       </td>
-      <td>
+      <td data-label="Puesto">
         <span class="role-badge ${roleClass}">${workerRole}</span>
       </td>
-      <td>${pinDisplay}</td>
-      <td>${statusDisplay}</td>
-      <td style="white-space: nowrap;">
+      <td data-label="PIN Fichaje">${pinDisplay}</td>
+      <td data-label="Estado">${statusDisplay}</td>
+      <td class="cell-actions">
         <button type="button" class="btn-danger-sm" onclick="handleDeleteWorker('${worker.id}')" title="Eliminar trabajador permanentemente de la empresa">
           <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           Eliminar Trabajador
