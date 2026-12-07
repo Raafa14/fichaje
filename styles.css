@@ -1718,15 +1718,27 @@ input[type="checkbox"] {
   display: none;
 }
 
+@page {
+  size: A4 landscape;
+  margin: 8mm;
+}
+
+/* Solo afecta a papel: las reglas de móvil van en @media screen, así que aquí
+   siempre sale la tabla horizontal, también desde el teléfono. */
 @media print {
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 
-  /* Ocultar elementos de interfaz de pantalla */
+  /* Ocultar toda la interfaz de pantalla */
   .topbar,
   #terminal-section,
+  #subtab-personal-pane,
+  .admin-subtabs,
   .no-print,
   .modal-backdrop,
   .toast,
@@ -1734,22 +1746,30 @@ input[type="checkbox"] {
   .admin-toolbar,
   .add-worker-form,
   .week-nav-card,
-  .worker-pin-tag {
+  .danger-zone,
+  .worker-pin-tag,
+  .print-only-col {
     display: none !important;
   }
 
-  /* Forzar visualización de la zona imprimible independientemente de la vista en pantalla */
-  #admin-section {
+  /* Mostrar siempre el cuadrante, esté donde esté el usuario */
+  #app-view,
+  #admin-section,
+  #subtab-cuadrante-pane {
     display: block !important;
     margin: 0 !important;
     padding: 0 !important;
-    max-width: 100% !important;
+    max-width: none !important;
+    animation: none !important;
   }
 
-  .printable-area {
+  .printable-area,
+  .table-responsive {
     display: block !important;
+    overflow: visible !important;
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     padding: 0 !important;
     margin: 0 !important;
     background: #ffffff !important;
@@ -1757,40 +1777,97 @@ input[type="checkbox"] {
 
   .print-only-header {
     display: block !important;
-    margin-bottom: 14px !important;
-    border-bottom: 2px solid #000000 !important;
-    padding-bottom: 8px !important;
+    margin: 0 0 6px !important;
+    padding-bottom: 4px !important;
+    border-bottom: 1.5px solid #000000 !important;
   }
 
   .print-only-header h1 {
-    font-size: 20px !important;
-    color: #000000 !important;
-    margin-bottom: 4px !important;
-  }
-
-  .print-dates {
-    font-size: 13px !important;
-    font-weight: bold !important;
+    margin: 0 0 2px !important;
+    font-size: 15px !important;
     color: #000000 !important;
   }
 
-  .print-only-col {
-    display: table-cell !important;
-    min-width: 110px !important;
+  .print-only-header p {
+    margin: 0 !important;
+    font-size: 10px !important;
+    color: #000000 !important;
   }
 
+  /* Tabla horizontal: una fila por empleado */
   .schedule-table {
+    display: table !important;
     width: 100% !important;
+    table-layout: fixed !important;
     border-collapse: collapse !important;
+    font-size: 9.5px !important;
+    line-height: 1.25 !important;
+  }
+
+  .schedule-table thead { display: table-header-group !important; }
+  .schedule-table tbody { display: table-row-group !important; }
+
+  .schedule-table tr {
+    display: table-row !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
   }
 
   .schedule-table th,
   .schedule-table td {
+    display: table-cell !important;
+    position: static !important;
+    box-shadow: none !important;
     border: 1px solid #000000 !important;
-    font-size: 10px !important;
-    padding: 5px 3px !important;
+    padding: 3px 4px !important;
+    font-size: 9.5px !important;
     color: #000000 !important;
     background: #ffffff !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    white-space: normal !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .schedule-table .no-print,
+  .schedule-table .print-only-col {
+    display: none !important;
+  }
+
+  .schedule-table th {
+    font-weight: 700 !important;
+    background: #eeeeee !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .schedule-table th:first-child,
+  .schedule-table td:first-child {
+    width: 17% !important;
+    text-align: left !important;
+  }
+
+  .schedule-table td:first-child br:last-of-type { display: none; }
+
+  .schedule-table td small { color: #000000 !important; font-size: 8.5px !important; }
+
+  .schedule-table td[data-label]::before { content: none !important; display: none !important; }
+
+  .schedule-table .total-hours-cell { font-weight: 700 !important; }
+
+  .shift-slot {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+    border: 0 !important;
+    color: #000000 !important;
+    font-size: 9px !important;
+    white-space: nowrap !important;
   }
 }
 
@@ -2002,7 +2079,7 @@ input[type="checkbox"] {
 
 
 /* ---------- 9. MÓVIL ---------- */
-@media (max-width: 768px) {
+@media screen and (max-width: 768px) {
   /* Contenido sin quedar tapado por la barra inferior (solo con la app abierta) */
   body:has(#app-view:not(.hidden)) {
     padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
@@ -3397,7 +3474,7 @@ input[type="checkbox"] {
 /* =============================================================================
    ADAPTACIÓN MÓVIL ESTÁTICA Y CENTRADA DEL MODAL DE ZONAS (100% FIJO APP-LIKE)
    ============================================================================= */
-@media (max-width: 768px) {
+@media screen and (max-width: 768px) {
   /* Si está oculto, nunca mostrar en móvil */
   #zones-modal.hidden {
     display: none !important;

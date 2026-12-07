@@ -222,6 +222,7 @@ async function openPrintModal(weekMonday = null) {
   cancelModalClose(modal);
   modal.classList.remove('hidden');
   lockBodyScroll();
+  preloadPrintModalWeek();
 
   await populatePrintModalWeeksSelector();
 }
@@ -295,6 +296,7 @@ function handlePrintModalWeekChange(val) {
   if (parts.length === 3) {
     printModalTargetMonday = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     updatePrintModalUI();
+    preloadPrintModalWeek();
   }
 }
 
@@ -323,15 +325,40 @@ async function executeRemotePrintFromModal() {
   await requestRemotePrint(targetMonday);
 }
 
-// Acción del botón "Imprimir o PDF en este dispositivo" dentro del modal
-async function executeLocalPrintFromModal() {
+// Deja cargada en el DOM la semana elegida en el modal, ANTES de pulsar imprimir.
+// Así el click puede llamar a window.print() de forma síncrona (Safari iOS y Chrome
+// móvil bloquean print() si va después de un await o un setTimeout).
+let printWeekPreload = null;
+function preloadPrintModalWeek() {
   const targetMonday = printModalTargetMonday || selectedWeekMonday || getMondayOfDate(new Date());
-  closePrintModal();
+  if (selectedWeekMonday && isSameDate(selectedWeekMonday, targetMonday)) return;
 
-  if (!selectedWeekMonday || !isSameDate(selectedWeekMonday, targetMonday)) {
-    selectedWeekMonday = targetMonday;
-    await loadAndRenderSelectedWeek();
+  selectedWeekMonday = targetMonday;
+  const btn = document.getElementById('print-local-btn');
+  if (btn) btn.disabled = true;
+
+  const job = loadAndRenderSelectedWeek()
+    .catch((e) => console.warn('No se pudo precargar la semana para imprimir:', e))
+    .finally(() => {
+      if (printWeekPreload === job) {
+        printWeekPreload = null;
+        if (btn) btn.disabled = false;
+      }
+    });
+  printWeekPreload = job;
+}
+
+// Acción del botón "Imprimir o PDF en este dispositivo" dentro del modal.
+// Síncrona a propósito: nada de await/setTimeout antes de window.print().
+function executeLocalPrintFromModal() {
+  if (printWeekPreload) return; // la semana aún se está cargando (botón deshabilitado)
+
+  const modal = document.getElementById('print-modal');
+  if (modal) {
+    cancelModalClose(modal);
+    modal.classList.add('hidden');
   }
+  unlockBodyScroll();
 
   const printTitle = document.getElementById('print-restaurant-title');
   if (printTitle && activeRestaurant) {
