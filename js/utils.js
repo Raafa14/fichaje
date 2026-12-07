@@ -183,12 +183,19 @@ function isSameDate(d1, d2) {
 function showToast(message) {
   const toast = document.getElementById('toast');
   if (!toast) return;
-  toast.textContent = message;
-  toast.classList.remove('hidden');
   clearTimeout(window._toastTimer);
+  toast.classList.remove('hidden', 'toast-in', 'toast-out');
+  void toast.offsetWidth; // reinicia la animación de entrada
+  toast.textContent = message;
+  toast.classList.add('toast-in');
+  // 3500ms en total: 3350ms visible + 150ms de salida
   window._toastTimer = setTimeout(() => {
-    toast.classList.add('hidden');
-  }, 3500);
+    toast.classList.add('toast-out');
+    window._toastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+      toast.classList.remove('toast-in', 'toast-out');
+    }, 150);
+  }, 3350);
 }
 
 // Bloqueo y desbloqueo de desplazamiento del fondo para ventanas modales en móvil
@@ -197,8 +204,43 @@ function lockBodyScroll() {
   document.documentElement.classList.add('modal-open');
 }
 
+// Salida animada de modales (140ms); sin espera con prefers-reduced-motion
+const MODAL_CLOSE_MS = 140;
+
+function hideModalAnimated(el) {
+  if (!el) return;
+  if (el._closeTimer) {
+    clearTimeout(el._closeTimer);
+    el._closeTimer = null;
+  }
+  const reduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || el.classList.contains('hidden')) {
+    el.classList.remove('is-closing');
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.add('is-closing');
+  el._closeTimer = setTimeout(() => {
+    el._closeTimer = null;
+    el.classList.add('hidden');
+    el.classList.remove('is-closing');
+  }, MODAL_CLOSE_MS);
+}
+
+function cancelModalClose(el) {
+  if (!el) return;
+  if (el._closeTimer) {
+    clearTimeout(el._closeTimer);
+    el._closeTimer = null;
+  }
+  el.classList.remove('is-closing');
+}
+
 function unlockBodyScroll() {
-  const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+  const openModal = document.querySelector('.modal-backdrop:not(.hidden):not(.is-closing)');
   if (!openModal) {
     document.body.classList.remove('modal-open');
     document.documentElement.classList.remove('modal-open');

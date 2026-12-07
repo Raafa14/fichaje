@@ -21,6 +21,8 @@ async function showAdminView() {
   document.getElementById('admin-section').classList.remove('hidden');
   document.getElementById('nav-terminal').classList.remove('active');
   document.getElementById('nav-admin').classList.add('active');
+  // Mantener botón y panel de subpestaña sincronizados
+  switchAdminSubTab(currentAdminSubTab || 'cuadrante');
 
   // Inicializar semana seleccionada a la semana actual si no está definida
   if (!selectedWeekMonday) {
