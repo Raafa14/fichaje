@@ -2,30 +2,14 @@
 // GASTROTIME - TERMINAL PÚBLICO DE FICHAJE Y TARJETAS DEL PERSONAL
 // =============================================================================
 
+// Un turno sigue abierto aunque haya pasado la medianoche (ver findOpenShift en db.js)
 function isWorkerWorking(workerId) {
-  if (!currentWeekRecord || !currentWeekRecord.workers) return false;
-  const workerRec = currentWeekRecord.workers[workerId] || currentWeekRecord.workers[String(workerId)];
-  if (!workerRec || !workerRec.shifts) return false;
-
-  const today = getTodayName();
-  const todayShifts = workerRec.shifts[today] || [];
-  if (todayShifts.length === 0) return false;
-
-  const lastShift = todayShifts[todayShifts.length - 1];
-  return Boolean(lastShift && !lastShift.out);
+  return Boolean(findOpenShift(workerId));
 }
 
 function getActiveEntryTime(workerId) {
-  if (!currentWeekRecord || !currentWeekRecord.workers) return null;
-  const workerRec = currentWeekRecord.workers[workerId] || currentWeekRecord.workers[String(workerId)];
-  if (!workerRec || !workerRec.shifts) return null;
-
-  const today = getTodayName();
-  const todayShifts = workerRec.shifts[today] || [];
-  if (todayShifts.length === 0) return null;
-
-  const lastShift = todayShifts[todayShifts.length - 1];
-  return lastShift && !lastShift.out ? lastShift.in : null;
+  const open = findOpenShift(workerId);
+  return open ? open.shift.in : null;
 }
 
 function getInitials(name) {

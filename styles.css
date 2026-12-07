@@ -1309,6 +1309,63 @@ input[type="checkbox"] {
   font-size: var(--fs-xs);
 }
 
+.shift-next-day {
+  margin-left: 4px;
+  font-size: 0.75em;
+  font-weight: 700;
+  color: var(--text-muted);
+  vertical-align: super;
+}
+
+.shift-slot:has(.shift-delete-btn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* Borrar un fichaje: botón compacto con zona táctil de 44px */
+.shift-delete-btn {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.shift-delete-btn::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+
+.shift-delete-btn:hover {
+  color: var(--danger-strong);
+  background: var(--danger-bg);
+}
+
+.shift-delete-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shift-delete-btn { transition: none; }
+}
+
+@media print {
+  .shift-delete-btn { display: none; }
+}
+
 .shift-slot.open-shift {
   background: #d1fae5;
   color: var(--success-ink);
