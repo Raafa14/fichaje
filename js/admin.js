@@ -272,6 +272,40 @@ async function handleClearWorkerWeekHours(workerId) {
   }
 }
 
+// Borra un único fichaje (un turno de un día) de un empleado en la semana seleccionada
+async function handleDeleteShift(workerId, day, index) {
+  if (!activeRestaurant || !selectedWeekMonday || !selectedWeekRecord) return;
+  const weekId = getWeekId(selectedWeekMonday);
+  const wRec = selectedWeekRecord.workers && selectedWeekRecord.workers[workerId];
+  const shift = wRec && wRec.shifts && wRec.shifts[day] && wRec.shifts[day][index];
+  if (!shift) return;
+  const workerName = wRec.name || 'este empleado';
+  const label = `${shift.in} - ${shift.out || 'Activo'}`;
+
+  if (!confirm(`¿Borrar el fichaje ${label} del ${day.toLowerCase()} de ${workerName}?`)) return;
+
+  try {
+    const updated = await dbDeleteShift(activeRestaurant.id, weekId, String(workerId), day, index);
+    if (!updated) {
+      showToast('No se encontró ese fichaje. Recarga la semana e inténtalo de nuevo.');
+      return;
+    }
+    selectedWeekRecord = updated;
+    if (currentWeekRecord && (currentWeekRecord.weekId === weekId || isSameDate(selectedWeekMonday, getMondayOfDate(new Date())))) {
+      currentWeekRecord = updated;
+    } else if (typeof previousWeekRecord !== 'undefined' && previousWeekRecord && previousWeekRecord.weekId === weekId) {
+      previousWeekRecord = updated;
+    }
+    renderTerminalWorkers();
+    renderWeeklyTable();
+    await refreshHistoricalWeeksDropdown();
+    showToast(`Fichaje ${label} del ${day.toLowerCase()} borrado.`);
+  } catch (err) {
+    console.error('Error al borrar fichaje:', err);
+    showToast('Error al borrar fichaje: ' + err.message);
+  }
+}
+
 // Borra todas las horas de toda la semana de todos los empleados (SIN eliminar a los trabajadores)
 async function handleClearAllWeekHours() {
   if (!activeRestaurant || !selectedWeekMonday) return;
@@ -419,12 +453,19 @@ function renderWeeklyTable() {
       if (list.length === 0) {
         daysHtml += `<td data-label="${day}">—</td>`;
       } else {
+        const delBtn = (i, label) =>
+          `<button type="button" class="shift-delete-btn" onclick="handleDeleteShift('${id}', '${day}', ${i})" title="Borrar este fichaje" aria-label="Borrar fichaje ${label} del ${day}">×</button>`;
         const slots = list
-          .map((s) =>
-            s.out
-              ? `<span class="shift-slot">${s.in} - ${s.out}</span>`
-              : `<span class="shift-slot open-shift">${s.in} - Activo</span>`
-          )
+          .map((s, i) => {
+            if (!s.out) {
+              return `<span class="shift-slot open-shift">${s.in} - Activo${delBtn(i, s.in + ' - Activo')}</span>`;
+            }
+            const nextDay =
+              parseMinutes(s.out) < parseMinutes(s.in)
+                ? '<span class="shift-next-day" title="Salida al día siguiente" aria-label="día siguiente">+1</span>'
+                : '';
+            return `<span class="shift-slot">${s.in} - ${s.out}${nextDay}${delBtn(i, s.in + ' - ' + s.out)}</span>`;
+          })
           .join('');
         daysHtml += `<td data-label="${day}">${slots}</td>`;
       }

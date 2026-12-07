@@ -431,14 +431,126 @@ async function dbGetOrCreateWeekRecord(restaurantId, mondayDate, workersList) {
   }
 }
 
+// 7a. Turnos que cruzan la medianoche
+// Un turno abierto del día anterior (p. ej. entrada 18:00, salida 01:30) se cierra
+// con el siguiente fichaje y sus horas cuentan en el día de entrada.
+// Límite de seguridad: si la entrada fue hace más de MAX_OPEN_SHIFT_HOURS, se
+// entiende que el trabajador olvidó fichar la salida y se registra una entrada nueva.
+const MAX_OPEN_SHIFT_HOURS = 18;
+let previousWeekRecord = null; // Semana anterior (turnos del domingo que acaban el lunes)
+
+function getDayNameOfDate(d) {
+  const jsDay = d.getDay();
+  return DAYS_OF_WEEK[jsDay === 0 ? 6 : jsDay - 1];
+}
+
+// Devuelve { record, weekId, day, shift, fromPreviousDay } del turno abierto del trabajador, o null
+function findOpenShift(workerId, now = new Date()) {
+  const wKey = String(workerId);
+  const lastOpen = (rec, day) => {
+    const wr = rec && rec.workers && rec.workers[wKey];
+    const list = wr && wr.shifts && wr.shifts[day];
+    const last = list && list.length ? list[list.length - 1] : null;
+    return last && last.in && !last.out ? last : null;
+  };
+  const recordFor = (weekId) => {
+    if (currentWeekRecord && (currentWeekRecord.weekId || weekId) === weekId) return currentWeekRecord;
+    if (previousWeekRecord && previousWeekRecord.weekId === weekId) return previousWeekRecord;
+    return null;
+  };
+
+  // 1. Turno abierto de hoy
+  const todayWeekId = getWeekId(getMondayOfDate(now));
+  const today = getDayNameOfDate(now);
+  const todayRec = recordFor(todayWeekId);
+  const todayShift = lastOpen(todayRec, today);
+  if (todayShift) {
+    return { record: todayRec, weekId: todayWeekId, day: today, shift: todayShift, fromPreviousDay: false };
+  }
+
+  // 2. Turno abierto de ayer (cruce de medianoche, también de domingo a lunes)
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yWeekId = getWeekId(getMondayOfDate(yesterday));
+  const yDay = getDayNameOfDate(yesterday);
+  const yRec = recordFor(yWeekId);
+  const yShift = lastOpen(yRec, yDay);
+  if (!yShift) return null;
+
+  const [h, m] = String(yShift.in).split(':').map(Number);
+  const entry = new Date(yesterday);
+  entry.setHours(h || 0, m || 0, 0, 0);
+  if (now - entry > MAX_OPEN_SHIFT_HOURS * 60 * 60 * 1000) return null;
+
+  return { record: yRec, weekId: yWeekId, day: yDay, shift: yShift, fromPreviousDay: true };
+}
+
+// Lee (sin crear) el registro de la semana anterior a la actual
+async function dbLoadPreviousWeekRecord(restaurantId) {
+  const prevMonday = getMondayOfDate(new Date());
+  prevMonday.setDate(prevMonday.getDate() - 7);
+  const prevWeekId = getWeekId(prevMonday);
+  let rec = null;
+
+  try {
+    if (isUsingFirebase()) {
+      const snap = await getFirestoreDb()
+        .collection('restaurants')
+        .doc(restaurantId)
+        .collection('weekly_records')
+        .doc(prevWeekId)
+        .get();
+      if (snap.exists) rec = snap.data();
+    } else {
+      const rest = getLocalRestaurants()[restaurantId];
+      rec = (rest && rest.weeklyRecords && rest.weeklyRecords[prevWeekId]) || null;
+    }
+  } catch (err) {
+    console.warn('No se pudo leer la semana anterior:', err);
+  }
+
+  if (rec && !rec.weekId) rec.weekId = prevWeekId;
+  previousWeekRecord = rec;
+  return rec;
+}
+
+// Guarda un registro semanal (Firestore o local)
+async function dbPersistWeekRecord(restaurantId, weekId, record) {
+  if (isUsingFirebase()) {
+    const db = getFirestoreDb();
+    const weekRef = db
+      .collection('restaurants')
+      .doc(restaurantId)
+      .collection('weekly_records')
+      .doc(weekId);
+
+    await weekRef.set(record, { merge: true });
+  } else {
+    const all = getLocalRestaurants();
+    const rest = all[restaurantId];
+    if (rest) {
+      if (!rest.weeklyRecords) rest.weeklyRecords = {};
+      rest.weeklyRecords[weekId] = record;
+      saveLocalRestaurants(all);
+    }
+  }
+}
+
 // 7. Guardar o Actualizar Fichaje (Entrada / Salida) y Calcular Horas Semanales
 async function dbSavePunch(restaurantId, workerId, timeHHMM) {
-  const currentMonday = getMondayOfDate(new Date());
-  const today = getTodayName();
+  const now = new Date();
+  const currentMonday = getMondayOfDate(now);
+  const today = getDayNameOfDate(now);
   const weekId = getWeekId(currentMonday);
 
-  if (!currentWeekRecord) {
+  // Si la app sigue abierta desde la semana pasada, cargar la semana actual
+  if (!currentWeekRecord || (currentWeekRecord.weekId && currentWeekRecord.weekId !== weekId)) {
     currentWeekRecord = await dbGetOrCreateWeekRecord(restaurantId, currentMonday, currentWorkers);
+    if (typeof resubscribeWeekListeners === 'function') resubscribeWeekListeners(restaurantId);
+  }
+  // El lunes, releer la semana anterior por si hay un turno del domingo sin cerrar
+  if (currentMonday.getDate() === now.getDate()) {
+    await dbLoadPreviousWeekRecord(restaurantId);
   }
 
   const wKey = String(workerId);
@@ -458,52 +570,40 @@ async function dbSavePunch(restaurantId, workerId, timeHHMM) {
     };
   }
 
-  const workerRecord = currentWeekRecord.workers[wKey];
-  if (!workerRecord.shifts[today]) {
-    workerRecord.shifts[today] = [];
-  }
-
-  const todayShifts = workerRecord.shifts[today];
-  const lastShift = todayShifts[todayShifts.length - 1];
   let actionDone = '';
+  let targetRecord = currentWeekRecord;
+  let targetWeekId = weekId;
 
-  if (lastShift && !lastShift.out) {
-    lastShift.out = timeHHMM;
-    actionDone = `Salida registrada para ${workerName} a las ${timeHHMM}`;
+  const open = findOpenShift(wKey, now);
+  if (open) {
+    open.shift.out = timeHHMM;
+    targetRecord = open.record;
+    targetWeekId = open.weekId;
+    actionDone = open.fromPreviousDay
+      ? `Salida registrada para ${workerName} a las ${timeHHMM} (turno del ${open.day.toLowerCase()})`
+      : `Salida registrada para ${workerName} a las ${timeHHMM}`;
   } else {
-    todayShifts.push({ in: timeHHMM, out: null });
+    const workerRecord = currentWeekRecord.workers[wKey];
+    if (!workerRecord.shifts[today]) {
+      workerRecord.shifts[today] = [];
+    }
+    workerRecord.shifts[today].push({ in: timeHHMM, out: null });
     actionDone = `Entrada registrada para ${workerName} a las ${timeHHMM}`;
   }
 
+  const workerRecord = targetRecord.workers[wKey];
   workerRecord.totalMinutes = calculateTotalMinutesForWorker(workerRecord);
   workerRecord.formattedTotal = formatDuration(workerRecord.totalMinutes);
 
   let grandTotal = 0;
-  Object.values(currentWeekRecord.workers).forEach((w) => {
+  Object.values(targetRecord.workers).forEach((w) => {
     grandTotal += w.totalMinutes || 0;
   });
-  currentWeekRecord.grandTotalMinutes = grandTotal;
-  currentWeekRecord.grandTotalFormatted = formatDuration(grandTotal);
-  currentWeekRecord.updatedAt = new Date().toISOString();
+  targetRecord.grandTotalMinutes = grandTotal;
+  targetRecord.grandTotalFormatted = formatDuration(grandTotal);
+  targetRecord.updatedAt = new Date().toISOString();
 
-  if (isUsingFirebase()) {
-    const db = getFirestoreDb();
-    const weekRef = db
-      .collection('restaurants')
-      .doc(restaurantId)
-      .collection('weekly_records')
-      .doc(weekId);
-
-    await weekRef.set(currentWeekRecord, { merge: true });
-  } else {
-    const all = getLocalRestaurants();
-    const rest = all[restaurantId];
-    if (rest) {
-      if (!rest.weeklyRecords) rest.weeklyRecords = {};
-      rest.weeklyRecords[weekId] = currentWeekRecord;
-      saveLocalRestaurants(all);
-    }
-  }
+  await dbPersistWeekRecord(restaurantId, targetWeekId, targetRecord);
 
   return actionDone;
 }
@@ -726,6 +826,51 @@ async function dbClearAllWeekHours(restaurantId, weekId) {
     wRec.grandTotalFormatted = '0h 00m';
     saveLocalRestaurants(all);
     return wRec;
+  }
+  return null;
+}
+
+// 13b. Borrar un único fichaje (un turno de un día) de un empleado en una semana
+async function dbDeleteShift(restaurantId, weekId, workerId, day, index) {
+  const apply = (rec) => {
+    const wr = rec && rec.workers && rec.workers[workerId];
+    const list = wr && wr.shifts && wr.shifts[day];
+    if (!list || index < 0 || index >= list.length) return false;
+    list.splice(index, 1);
+    wr.totalMinutes = calculateTotalMinutesForWorker(wr);
+    wr.formattedTotal = formatDuration(wr.totalMinutes);
+    let grandTotal = 0;
+    Object.values(rec.workers).forEach((w) => {
+      grandTotal += w.totalMinutes || 0;
+    });
+    rec.grandTotalMinutes = grandTotal;
+    rec.grandTotalFormatted = formatDuration(grandTotal);
+    rec.updatedAt = new Date().toISOString();
+    return true;
+  };
+
+  if (isUsingFirebase()) {
+    const weekRef = getFirestoreDb()
+      .collection('restaurants')
+      .doc(restaurantId)
+      .collection('weekly_records')
+      .doc(weekId);
+    const snap = await weekRef.get();
+    if (snap.exists) {
+      const data = snap.data();
+      if (apply(data)) {
+        await weekRef.set(data, { merge: true });
+        return data;
+      }
+    }
+    return null;
+  }
+
+  const all = getLocalRestaurants();
+  const rec = all[restaurantId] && all[restaurantId].weeklyRecords && all[restaurantId].weeklyRecords[weekId];
+  if (rec && apply(rec)) {
+    saveLocalRestaurants(all);
+    return rec;
   }
   return null;
 }

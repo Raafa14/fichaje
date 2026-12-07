@@ -42,7 +42,11 @@ async function showAdminView() {
 function setupFirestoreListeners(restaurantId) {
   teardownFirestoreListeners();
 
-  if (!isUsingFirebase()) return;
+  if (!isUsingFirebase()) {
+    // Modo local: cargar la semana anterior para los turnos del domingo que acaban el lunes
+    dbLoadPreviousWeekRecord(restaurantId).then(() => renderTerminalWorkers());
+    return;
+  }
   const db = getFirestoreDb();
 
   // 1. Escuchar lista de trabajadores activos
@@ -65,32 +69,8 @@ function setupFirestoreListeners(restaurantId) {
       (err) => console.warn('Error escuchando trabajadores:', err)
     );
 
-  // 2. Escuchar la semana actual (para actualizar al instante el estado del terminal)
-  const currentMonday = getMondayOfDate(new Date());
-  const currentWeekId = getWeekId(currentMonday);
-
-  unsubscribeCurrentWeek = db
-    .collection('restaurants')
-    .doc(restaurantId)
-    .collection('weekly_records')
-    .doc(currentWeekId)
-    .onSnapshot(
-      (doc) => {
-        if (doc.exists) {
-          currentWeekRecord = doc.data();
-          renderTerminalWorkers();
-          if (
-            selectedWeekMonday &&
-            isSameDate(selectedWeekMonday, currentMonday) &&
-            !document.getElementById('admin-section').classList.contains('hidden')
-          ) {
-            selectedWeekRecord = currentWeekRecord;
-            renderWeeklyTable();
-          }
-        }
-      },
-      (err) => console.warn('Error escuchando semana actual:', err)
-    );
+  // 2. Escuchar la semana actual y la anterior (turnos que cruzan la medianoche)
+  resubscribeWeekListeners(restaurantId);
 
   // 3. Estación de Impresión (PC)
   if (isPrintStation()) {
@@ -99,6 +79,90 @@ function setupFirestoreListeners(restaurantId) {
 
   // 4. Escuchar estado de conexión de la estación de impresión (para móviles)
   listenPrintStationStatus(restaurantId);
+}
+
+let unsubscribePreviousWeek = null;
+let lastSeenDayKey = null;
+
+/**
+ * (Re)suscribe la semana actual y la anterior. Se llama al iniciar y cuando
+ * cambia la semana con la app abierta (domingo -> lunes a medianoche).
+ * @param {string} restaurantId
+ */
+function resubscribeWeekListeners(restaurantId) {
+  if (unsubscribeCurrentWeek) {
+    unsubscribeCurrentWeek();
+    unsubscribeCurrentWeek = null;
+  }
+  if (unsubscribePreviousWeek) {
+    unsubscribePreviousWeek();
+    unsubscribePreviousWeek = null;
+  }
+  if (!isUsingFirebase()) return;
+  const db = getFirestoreDb();
+  const weeksRef = db.collection('restaurants').doc(restaurantId).collection('weekly_records');
+
+  const currentMonday = getMondayOfDate(new Date());
+  const currentWeekId = getWeekId(currentMonday);
+  const prevMonday = new Date(currentMonday);
+  prevMonday.setDate(prevMonday.getDate() - 7);
+  const prevWeekId = getWeekId(prevMonday);
+
+  const adminVisible = () => !document.getElementById('admin-section').classList.contains('hidden');
+
+  unsubscribeCurrentWeek = weeksRef.doc(currentWeekId).onSnapshot(
+    (doc) => {
+      if (doc.exists) {
+        currentWeekRecord = doc.data();
+        if (!currentWeekRecord.weekId) currentWeekRecord.weekId = currentWeekId;
+        renderTerminalWorkers();
+        if (selectedWeekMonday && isSameDate(selectedWeekMonday, currentMonday) && adminVisible()) {
+          selectedWeekRecord = currentWeekRecord;
+          renderWeeklyTable();
+        }
+      }
+    },
+    (err) => console.warn('Error escuchando semana actual:', err)
+  );
+
+  unsubscribePreviousWeek = weeksRef.doc(prevWeekId).onSnapshot(
+    (doc) => {
+      previousWeekRecord = doc.exists ? { weekId: prevWeekId, ...doc.data() } : null;
+      renderTerminalWorkers();
+      if (selectedWeekMonday && isSameDate(selectedWeekMonday, prevMonday) && adminVisible() && previousWeekRecord) {
+        selectedWeekRecord = previousWeekRecord;
+        renderWeeklyTable();
+      }
+    },
+    (err) => console.warn('Error escuchando semana anterior:', err)
+  );
+}
+
+/**
+ * Vigila el cambio de día con la app abierta: refresca el terminal (los turnos
+ * abiertos de ayer siguen "en turno") y, si empieza semana nueva, carga la semana.
+ */
+function startDayChangeWatcher() {
+  const dayKey = () => getWeekId(new Date()); // YYYY-MM-DD de hoy
+  lastSeenDayKey = dayKey();
+  setInterval(async () => {
+    const key = dayKey();
+    if (key === lastSeenDayKey) return;
+    lastSeenDayKey = key;
+    if (!activeRestaurant) return;
+    const monday = getMondayOfDate(new Date());
+    const weekId = getWeekId(monday);
+    try {
+      if (!currentWeekRecord || (currentWeekRecord.weekId && currentWeekRecord.weekId !== weekId)) {
+        currentWeekRecord = await dbGetOrCreateWeekRecord(activeRestaurant.id, monday, currentWorkers);
+        if (isUsingFirebase()) resubscribeWeekListeners(activeRestaurant.id);
+      }
+      if (!isUsingFirebase()) await dbLoadPreviousWeekRecord(activeRestaurant.id);
+    } catch (err) {
+      console.warn('Error al cambiar de día:', err);
+    }
+    renderTerminalWorkers();
+  }, 30000);
 }
 
 /**
@@ -112,6 +176,10 @@ function teardownFirestoreListeners() {
   if (unsubscribeCurrentWeek) {
     unsubscribeCurrentWeek();
     unsubscribeCurrentWeek = null;
+  }
+  if (unsubscribePreviousWeek) {
+    unsubscribePreviousWeek();
+    unsubscribePreviousWeek = null;
   }
   if (unsubscribeSelectedWeek) {
     unsubscribeSelectedWeek();
@@ -129,6 +197,7 @@ function teardownFirestoreListeners() {
  */
 document.addEventListener('DOMContentLoaded', async () => {
   startLiveClock();
+  startDayChangeWatcher();
 
   // Restaurar sesión activa si existe y no ha expirado (1 mes de validez)
   const savedSession = localStorage.getItem(SESSION_KEY);
