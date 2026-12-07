@@ -148,6 +148,7 @@ function openWorkerPinModal(worker) {
     if (submitBtn) submitBtn.textContent = 'Guardar PIN y Continuar';
   }
 
+  cancelModalClose(modal);
   modal.classList.remove('hidden');
   lockBodyScroll();
   setTimeout(() => {
@@ -157,7 +158,7 @@ function openWorkerPinModal(worker) {
 
 function closeWorkerPinModal() {
   const modal = document.getElementById('worker-pin-modal');
-  if (modal) modal.classList.add('hidden');
+  if (modal) hideModalAnimated(modal);
   unlockBodyScroll();
   pendingPinWorkerId = null;
 }
@@ -271,13 +272,14 @@ function openClockConfirmation(workerId) {
 
   timeBox.textContent = nowTime;
   document.getElementById('clock-modal').dataset.action = working ? 'out' : 'in';
+  cancelModalClose(document.getElementById('clock-modal'));
   document.getElementById('clock-modal').classList.remove('hidden');
   lockBodyScroll();
 }
 
 function closeClockModal() {
   pendingWorkerId = null;
-  document.getElementById('clock-modal').classList.add('hidden');
+  hideModalAnimated(document.getElementById('clock-modal'));
   unlockBodyScroll();
 }
 

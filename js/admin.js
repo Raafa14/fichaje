@@ -30,6 +30,7 @@ function requestAdminAccess() {
     btn.textContent = 'Entrar';
   }
 
+  cancelModalClose(modal);
   modal.classList.remove('hidden');
   lockBodyScroll();
   setTimeout(() => input.focus(), 50);
@@ -42,13 +43,14 @@ function openChangePinModal() {
   document.getElementById('pin-submit-btn').textContent = 'Actualizar PIN';
   document.getElementById('pin-input').value = '';
   document.getElementById('pin-error').classList.add('hidden');
+  cancelModalClose(document.getElementById('pin-modal'));
   document.getElementById('pin-modal').classList.remove('hidden');
   lockBodyScroll();
   setTimeout(() => document.getElementById('pin-input').focus(), 50);
 }
 
 function closePinModal() {
-  document.getElementById('pin-modal').classList.add('hidden');
+  hideModalAnimated(document.getElementById('pin-modal'));
   unlockBodyScroll();
   pendingActionAfterPin = null;
 }
@@ -434,7 +436,9 @@ function renderWeeklyTable() {
       </button>
     `;
 
-    const workerPinText = wData.pin ? `<br><span class="worker-pin-tag" title="PIN de fichaje">PIN: ${wData.pin}</span>` : '<br><span class="worker-pin-tag no-pin">Sin PIN</span>';
+    const workerRef = currentWorkers.find((w) => String(w.id) === String(id));
+    const displayPin = (workerRef && workerRef.pin) || wData.pin;
+    const workerPinText = displayPin ? `<br><span class="worker-pin-tag" title="PIN de fichaje">PIN: ${displayPin}</span>` : '<br><span class="worker-pin-tag no-pin">Sin PIN</span>';
 
     tr.innerHTML = `
       <td>
@@ -669,13 +673,14 @@ function openSettingsModal() {
   if (pinInput) pinInput.value = activeRestaurant.adminPin || '';
   if (stationCheckbox) stationCheckbox.checked = isPrintStation();
 
+  cancelModalClose(modal);
   modal.classList.remove('hidden');
   lockBodyScroll();
 }
 
 function closeSettingsModal() {
   const modal = document.getElementById('settings-modal');
-  if (modal) modal.classList.add('hidden');
+  if (modal) hideModalAnimated(modal);
   unlockBodyScroll();
 }
 

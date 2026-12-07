@@ -219,6 +219,7 @@ async function openPrintModal(weekMonday = null) {
   printModalTargetMonday = weekMonday || selectedWeekMonday || currentMonday;
 
   updatePrintModalUI();
+  cancelModalClose(modal);
   modal.classList.remove('hidden');
   lockBodyScroll();
 
@@ -227,7 +228,7 @@ async function openPrintModal(weekMonday = null) {
 
 function closePrintModal() {
   const modal = document.getElementById('print-modal');
-  if (modal) modal.classList.add('hidden');
+  if (modal) hideModalAnimated(modal);
   unlockBodyScroll();
 }
 

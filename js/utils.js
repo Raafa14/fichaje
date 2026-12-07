@@ -204,8 +204,43 @@ function lockBodyScroll() {
   document.documentElement.classList.add('modal-open');
 }
 
+// Salida animada de modales (140ms); sin espera con prefers-reduced-motion
+const MODAL_CLOSE_MS = 140;
+
+function hideModalAnimated(el) {
+  if (!el) return;
+  if (el._closeTimer) {
+    clearTimeout(el._closeTimer);
+    el._closeTimer = null;
+  }
+  const reduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || el.classList.contains('hidden')) {
+    el.classList.remove('is-closing');
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.add('is-closing');
+  el._closeTimer = setTimeout(() => {
+    el._closeTimer = null;
+    el.classList.add('hidden');
+    el.classList.remove('is-closing');
+  }, MODAL_CLOSE_MS);
+}
+
+function cancelModalClose(el) {
+  if (!el) return;
+  if (el._closeTimer) {
+    clearTimeout(el._closeTimer);
+    el._closeTimer = null;
+  }
+  el.classList.remove('is-closing');
+}
+
 function unlockBodyScroll() {
-  const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+  const openModal = document.querySelector('.modal-backdrop:not(.hidden):not(.is-closing)');
   if (!openModal) {
     document.body.classList.remove('modal-open');
     document.documentElement.classList.remove('modal-open');

@@ -1376,7 +1376,21 @@ input[type="checkbox"] {
   }
 }
 
-/* El cierre es inmediato: .hidden aplica display:none (sin animación de salida) */
+/* Salida (140ms, más corta que la entrada): hideModalAnimated añade .is-closing y luego .hidden */
+.modal-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms var(--ease-out);
+  animation: none;
+}
+
+.modal-backdrop.is-closing .modal-card {
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+  animation: none;
+}
+
 .modal-card-large,
 .modal-settings-card,
 .modal-card-print {
