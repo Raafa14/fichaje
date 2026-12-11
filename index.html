@@ -222,9 +222,6 @@
             </div>
           </div>
           <div class="danger-zone no-print">
-            <button type="button" class="btn btn-danger-outline btn-clear-all-week" onclick="handleClearAllWeekHours()" title="Reiniciar todas las horas de esta semana">
-              <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Borrar Todo el Cuadrante
-            </button>
             <button type="button" id="btn-delete-week" class="btn btn-danger-outline hidden" onclick="handleDeleteSelectedWeek()" title="Eliminar permanentemente el registro de esta semana de la base de datos">
               <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Borrar Semana
             </button>
@@ -239,9 +236,14 @@
             <p id="print-week-range" class="print-dates"></p>
           </div>
 
-          <div class="card-header no-print">
-            <h3>Cuadrante Semanal de Entradas, Salidas y Total de Horas</h3>
-            <p id="screen-week-range">Resumen semanal listo para imprimir el domingo.</p>
+          <div class="card-header card-header-with-actions no-print">
+            <div class="card-header-text">
+              <h3>Cuadrante Semanal de Entradas, Salidas y Total de Horas</h3>
+              <p id="screen-week-range">Resumen semanal listo para imprimir el domingo.</p>
+            </div>
+            <button type="button" class="btn btn-danger-outline btn-clear-all-week" onclick="handleClearAllWeekHours()" title="Borrar las horas de todos los empleados en esta semana">
+              <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Borrar todas las horas
+            </button>
           </div>
 
           <div class="mobile-table-hint no-print">

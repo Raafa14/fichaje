@@ -312,8 +312,15 @@ async function handleClearAllWeekHours() {
   const weekId = getWeekId(selectedWeekMonday);
   const weekRange = getWeekRangeText(selectedWeekMonday);
 
+  const recWorkers = (selectedWeekRecord && selectedWeekRecord.workers) || {};
+  const workerCount = Object.keys(recWorkers).length;
+  const totalText = (selectedWeekRecord && selectedWeekRecord.grandTotalFormatted) || '0h 00m';
+
   const confirmed = confirm(
-    `¿Deseas borrar y reiniciar a 0h todas las horas de TODO el equipo para la "${weekRange}"?\n\n(Los trabajadores seguirán dados de alta en la plantilla, solo se vaciarán sus registros de esta semana)`
+    `⚠️ BORRAR TODAS LAS HORAS\n\n` +
+    `Se borrarán todos los fichajes de los ${workerCount} empleados de la "${weekRange}" (${totalText} en total) y quedarán a 0h.\n\n` +
+    `Esta acción no se puede deshacer. Los trabajadores seguirán dados de alta en la plantilla.\n\n` +
+    `¿Seguro que quieres borrarlo todo?`
   );
   if (!confirmed) return;
 
