@@ -521,6 +521,25 @@ input[type="checkbox"] {
   color: var(--text-muted);
 }
 
+/* Cabecera con acción a la derecha (p. ej. "Borrar todas las horas") */
+.card-header-with-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-header-with-actions .card-header-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.card-header-with-actions .btn-clear-all-week {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
 /* ---------- 4. NAVEGACIÓN ---------- */
 .topbar {
   position: sticky;
@@ -1153,6 +1172,11 @@ input[type="checkbox"] {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px dashed var(--danger-border);
+}
+
+/* Sin botones visibles (semana actual) no se muestra la franja vacía */
+.danger-zone:not(:has(.btn:not(.hidden))) {
+  display: none;
 }
 
 /* Tablas */
@@ -2333,6 +2357,10 @@ input[type="checkbox"] {
   }
 
   .danger-zone .btn {
+    flex: 1 1 100%;
+  }
+
+  .card-header-with-actions .btn-clear-all-week {
     flex: 1 1 100%;
   }
 
