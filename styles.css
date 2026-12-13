@@ -332,7 +332,8 @@ input[type="checkbox"] {
 }
 
 .btn:active,
-.btn-danger-sm:active {
+.btn-danger-sm:active,
+.btn-edit-sm:active {
   transform: scale(0.97);
 }
 
@@ -434,6 +435,43 @@ input[type="checkbox"] {
 .btn-danger-sm:hover {
   background: #fee2e2;
   border-color: var(--danger);
+}
+
+/* Acción neutra pequeña (editar trabajador) */
+.btn-edit-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  margin-right: 8px;
+  background: #ffffff;
+  color: var(--slate-700);
+  border: 1px solid var(--slate-300);
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.btn-edit-sm:hover {
+  background: var(--slate-50);
+  border-color: var(--slate-400);
+}
+
+.edit-worker-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.edit-worker-form .edit-worker-pin {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
 }
 
 .error-text {
@@ -2455,9 +2493,20 @@ input[type="checkbox"] {
   }
 
   #weekly-table-body td.no-print .btn-danger-sm,
-  .workers-manage-table td.cell-actions .btn-danger-sm {
+  .workers-manage-table td.cell-actions .btn-danger-sm,
+  .workers-manage-table td.cell-actions .btn-edit-sm {
     width: 100%;
     min-height: 44px;
+  }
+
+  .workers-manage-table td.cell-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .workers-manage-table td.cell-actions .btn-edit-sm {
+    margin-right: 0;
   }
 
   /* Plantilla: etiqueta/valor */
@@ -2551,6 +2600,7 @@ input[type="checkbox"] {
   .worker-card:active,
   .btn:active,
   .btn-danger-sm:active,
+  .btn-edit-sm:active,
   .nav-btn:active,
   .admin-subtab-btn:active,
   .modal-close-btn:active,

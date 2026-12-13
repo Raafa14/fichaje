@@ -307,7 +307,7 @@
         <section class="card">
           <div class="card-header">
             <h3>Plantilla de Empleados del Restaurante</h3>
-            <p>Listado de trabajadores registrados. Puedes ver su PIN y eliminarlos definitivamente de la empresa si causan baja.</p>
+            <p>Listado de trabajadores registrados. Puedes ver y editar su nombre y PIN, o eliminarlos definitivamente de la empresa si causan baja.</p>
           </div>
           <div class="table-responsive">
             <table class="schedule-table workers-manage-table">
@@ -451,6 +451,35 @@
   </div>
 
   <!-- MODAL 4: IMPRESIÓN REMOTA Y LOCAL -->
+  <!-- MODAL: EDITAR TRABAJADOR (nombre y PIN) -->
+  <div id="edit-worker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-worker-title">
+    <div class="modal-card">
+      <button type="button" class="modal-close-btn" onclick="closeEditWorkerModal()" aria-label="Cerrar" title="Cerrar">
+        <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <div class="modal-badge badge-dark">EDITAR TRABAJADOR</div>
+      <h3 id="edit-worker-title">Editar nombre y PIN</h3>
+      <p id="edit-worker-desc" class="modal-desc">Cambia el nombre o el PIN de fichaje. Las horas registradas no se tocan.</p>
+      <form onsubmit="handleSaveWorkerEdit(event)" class="edit-worker-form" novalidate>
+        <input type="hidden" id="edit-worker-id">
+        <div class="form-group">
+          <label for="edit-worker-name">Nombre completo</label>
+          <input type="text" id="edit-worker-name" required autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="edit-worker-pin">PIN de fichaje (4 números)</label>
+          <input type="text" id="edit-worker-pin" class="edit-worker-pin" maxlength="4" pattern="\d{4}" inputmode="numeric" autocomplete="off" placeholder="Ej: 1234">
+          <span class="field-hint">Cada trabajador necesita un PIN distinto.</span>
+        </div>
+        <p id="edit-worker-error" class="error-text hidden" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeEditWorkerModal()">Cancelar</button>
+          <button type="submit" id="edit-worker-submit-btn" class="btn btn-accent">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="print-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-card-print">
       <button type="button" class="modal-close-btn" onclick="closePrintModal()" aria-label="Cerrar" title="Cerrar">
