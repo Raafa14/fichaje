@@ -578,6 +578,60 @@ input[type="checkbox"] {
   min-height: 44px;
 }
 
+/* Borrar horas: seleccionar trabajadores, borrar marcados o todo */
+.clear-hours-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 0 1 auto;
+}
+
+.clear-hours-actions .btn {
+  min-height: 44px;
+}
+
+.clear-hours-actions .btn-clear-selected {
+  font-variant-numeric: tabular-nums;
+}
+
+.clear-hours-actions .btn:disabled {
+  cursor: not-allowed;
+}
+
+.worker-select-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.worker-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px 0 -10px -10px;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+
+.worker-select input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--danger-strong);
+  cursor: pointer;
+}
+
+.worker-select-info {
+  min-width: 0;
+}
+
+#weekly-table-body tr.is-selected td {
+  background: var(--danger-bg);
+}
+
 /* ---------- 4. NAVEGACIÓN ---------- */
 .topbar {
   position: sticky;
@@ -2402,6 +2456,14 @@ input[type="checkbox"] {
     flex: 1 1 100%;
   }
 
+  .clear-hours-actions {
+    flex: 1 1 100%;
+  }
+
+  .clear-hours-actions .btn {
+    flex: 1 1 100%;
+  }
+
   .admin-subtabs-bar {
     gap: 4px;
     padding: 4px;
@@ -4016,3 +4078,9 @@ input[type="checkbox"] {
 }
 
 
+
+@media print {
+  #weekly-table-body tr.is-selected td {
+    background: transparent;
+  }
+}
