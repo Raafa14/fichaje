@@ -12,6 +12,18 @@ function getActiveEntryTime(workerId) {
   return open ? open.shift.in : null;
 }
 
+// Orden de las listas: primero los que están en turno y después el resto,
+// cada grupo por orden alfabético (sin distinguir mayúsculas ni tildes)
+function sortWorkersByStatus(workers) {
+  return workers
+    .map((w) => ({ w, working: isWorkerWorking(w.id) }))
+    .sort((a, b) => {
+      if (a.working !== b.working) return a.working ? -1 : 1;
+      return String(a.w.name || '').localeCompare(String(b.w.name || ''), 'es', { sensitivity: 'base' });
+    })
+    .map((x) => x.w);
+}
+
 function getInitials(name) {
   if (!name || typeof name !== 'string') return '--';
   return name
@@ -48,7 +60,7 @@ function renderTerminalWorkers() {
 
   let workingCount = 0;
 
-  currentWorkers.forEach((worker) => {
+  sortWorkersByStatus(currentWorkers).forEach((worker) => {
     const working = isWorkerWorking(worker.id);
     if (working) workingCount++;
 
