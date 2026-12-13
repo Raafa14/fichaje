@@ -773,7 +773,7 @@ function renderAdminWorkersList() {
     return;
   }
 
-  currentWorkers.forEach((worker) => {
+  sortWorkersByStatus(currentWorkers.filter(Boolean)).forEach((worker) => {
     if (!worker) return;
     const workerName = worker.name ? String(worker.name) : 'Empleado';
     const workerRole = worker.role ? String(worker.role) : 'Terraza';
