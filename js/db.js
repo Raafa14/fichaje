@@ -361,6 +361,48 @@ async function dbUpdateWorkerPin(restaurantId, workerId, newPin) {
   }
 }
 
+// 5C. Editar nombre y PIN de un trabajador (y su nombre en la semana actual y la anterior)
+async function dbUpdateWorker(restaurantId, workerId, changes) {
+  const wKey = String(workerId);
+  const fields = {};
+  if (typeof changes.name === 'string') fields.name = changes.name.trim();
+  if (typeof changes.pin === 'string') fields.pin = changes.pin.trim();
+
+  const currentMonday = getMondayOfDate(new Date());
+  const prevMonday = new Date(currentMonday);
+  prevMonday.setDate(prevMonday.getDate() - 7);
+  const weekIds = [getWeekId(currentMonday), getWeekId(prevMonday)];
+
+  if (isUsingFirebase()) {
+    const restRef = getFirestoreDb().collection('restaurants').doc(restaurantId);
+    await restRef.collection('workers').doc(wKey).update(fields);
+    if (fields.name) {
+      for (const weekId of weekIds) {
+        const weekRef = restRef.collection('weekly_records').doc(weekId);
+        const snap = await weekRef.get();
+        if (snap.exists && snap.data().workers && snap.data().workers[wKey]) {
+          await weekRef.update({ [`workers.${wKey}.name`]: fields.name });
+        }
+      }
+    }
+  } else {
+    const all = getLocalRestaurants();
+    const rest = all[restaurantId];
+    if (rest) {
+      const w = (rest.workers || []).find((x) => String(x.id) === wKey);
+      if (w) Object.assign(w, fields);
+      if (fields.name && rest.weeklyRecords) {
+        weekIds.forEach((weekId) => {
+          const rec = rest.weeklyRecords[weekId];
+          if (rec && rec.workers && rec.workers[wKey]) rec.workers[wKey].name = fields.name;
+        });
+      }
+      saveLocalRestaurants(all);
+    }
+  }
+  return fields;
+}
+
 // 6. Cargar o Inicializar Registro Semanal
 async function dbGetOrCreateWeekRecord(restaurantId, mondayDate, workersList) {
   const weekId = getWeekId(mondayDate);
@@ -724,11 +766,71 @@ async function dbDeleteHistoricalWeek(restaurantId, weekId) {
   }
 }
 
-// 12. Borrar las horas registradas de un empleado en una semana concreta
-async function dbClearWorkerWeekHours(restaurantId, weekId, workerId) {
-  const shiftsByDay = {};
-  DAYS_OF_WEEK.forEach((d) => (shiftsByDay[d] = []));
+// 12a. Turnos en curso: un turno abierto (entrada sin salida) cuya entrada fue hace
+// menos de MAX_OPEN_SHIFT_HOURS es un trabajador que está trabajando ahora mismo.
+// Al borrar horas se conserva el día completo de ese turno (p. ej. el domingo).
+function getWeekMondayFromId(weekId) {
+  const [y, m, d] = String(weekId).split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
 
+function getActiveShiftDays(workerRec, weekId, now = new Date()) {
+  const days = [];
+  if (!workerRec || !workerRec.shifts) return days;
+  const monday = getWeekMondayFromId(weekId);
+  DAYS_OF_WEEK.forEach((day, i) => {
+    const list = workerRec.shifts[day] || [];
+    const hasActive = list.some((s) => {
+      if (!s || !s.in || s.out) return false;
+      const [h, m] = String(s.in).split(':').map(Number);
+      const entry = new Date(monday);
+      entry.setDate(monday.getDate() + i);
+      entry.setHours(h || 0, m || 0, 0, 0);
+      const diff = now - entry;
+      return diff >= 0 && diff <= MAX_OPEN_SHIFT_HOURS * 60 * 60 * 1000;
+    });
+    if (hasActive) days.push(day);
+  });
+  return days;
+}
+
+// Cuenta los trabajadores de un registro semanal que tienen un turno en curso
+function countWorkersWithActiveShift(record, weekId, workerId = null, now = new Date()) {
+  if (!record || !record.workers) return 0;
+  const ids = workerId != null ? [String(workerId)] : Object.keys(record.workers);
+  return ids.filter((id) => getActiveShiftDays(record.workers[id], weekId, now).length > 0).length;
+}
+
+// Vacía las horas de un registro semanal (de un trabajador o de todos) en memoria,
+// conservando los turnos en curso y los fichajes de ese mismo día. Recalcula totales.
+function clearWeekRecordHours(record, weekId, workerId = null, now = new Date()) {
+  if (!record || !record.workers) return record;
+  const ids = workerId != null ? [String(workerId)] : Object.keys(record.workers);
+  ids.forEach((id) => {
+    const wr = record.workers[id];
+    if (!wr) return;
+    const keepDays = getActiveShiftDays(wr, weekId, now);
+    const shiftsByDay = {};
+    DAYS_OF_WEEK.forEach((d) => {
+      shiftsByDay[d] = keepDays.includes(d) ? (wr.shifts[d] || []).map((s) => ({ ...s })) : [];
+    });
+    wr.shifts = shiftsByDay;
+    wr.totalMinutes = calculateTotalMinutesForWorker(wr);
+    wr.formattedTotal = formatDuration(wr.totalMinutes);
+  });
+  let grandTotal = 0;
+  Object.values(record.workers).forEach((w) => {
+    grandTotal += w.totalMinutes || 0;
+  });
+  record.grandTotalMinutes = grandTotal;
+  record.grandTotalFormatted = formatDuration(grandTotal);
+  record.updatedAt = new Date().toISOString();
+  return record;
+}
+
+// 12. Borrar las horas registradas de un empleado en una semana concreta
+// (nunca borra un turno en curso ni los fichajes de ese día)
+async function dbClearWorkerWeekHours(restaurantId, weekId, workerId) {
   if (isUsingFirebase()) {
     const db = getFirestoreDb();
     const weekRef = db
@@ -741,18 +843,7 @@ async function dbClearWorkerWeekHours(restaurantId, weekId, workerId) {
     if (snap.exists) {
       const data = snap.data();
       if (data.workers && data.workers[workerId]) {
-        data.workers[workerId].shifts = shiftsByDay;
-        data.workers[workerId].totalMinutes = 0;
-        data.workers[workerId].formattedTotal = '0h 00m';
-
-        let grandTotal = 0;
-        Object.values(data.workers).forEach((w) => {
-          grandTotal += w.totalMinutes || 0;
-        });
-        data.grandTotalMinutes = grandTotal;
-        data.grandTotalFormatted = formatDuration(grandTotal);
-        data.updatedAt = new Date().toISOString();
-
+        clearWeekRecordHours(data, weekId, workerId);
         await weekRef.set(data, { merge: true });
         return data;
       }
@@ -763,16 +854,7 @@ async function dbClearWorkerWeekHours(restaurantId, weekId, workerId) {
   if (all[restaurantId] && all[restaurantId].weeklyRecords && all[restaurantId].weeklyRecords[weekId]) {
     const wRec = all[restaurantId].weeklyRecords[weekId];
     if (wRec.workers && wRec.workers[workerId]) {
-      wRec.workers[workerId].shifts = shiftsByDay;
-      wRec.workers[workerId].totalMinutes = 0;
-      wRec.workers[workerId].formattedTotal = '0h 00m';
-
-      let grandTotal = 0;
-      Object.values(wRec.workers).forEach((w) => {
-        grandTotal += w.totalMinutes || 0;
-      });
-      wRec.grandTotalMinutes = grandTotal;
-      wRec.grandTotalFormatted = formatDuration(grandTotal);
+      clearWeekRecordHours(wRec, weekId, workerId);
       saveLocalRestaurants(all);
       return wRec;
     }
@@ -781,10 +863,8 @@ async function dbClearWorkerWeekHours(restaurantId, weekId, workerId) {
 }
 
 // 13. Borrar todas las horas del cuadrante de una semana completa
+// (nunca borra los turnos en curso ni los fichajes de ese día)
 async function dbClearAllWeekHours(restaurantId, weekId) {
-  const shiftsByDay = {};
-  DAYS_OF_WEEK.forEach((d) => (shiftsByDay[d] = []));
-
   if (isUsingFirebase()) {
     const db = getFirestoreDb();
     const weekRef = db
@@ -796,17 +876,7 @@ async function dbClearAllWeekHours(restaurantId, weekId) {
     const snap = await weekRef.get();
     if (snap.exists) {
       const data = snap.data();
-      if (data.workers) {
-        Object.keys(data.workers).forEach((wId) => {
-          data.workers[wId].shifts = shiftsByDay;
-          data.workers[wId].totalMinutes = 0;
-          data.workers[wId].formattedTotal = '0h 00m';
-        });
-      }
-      data.grandTotalMinutes = 0;
-      data.grandTotalFormatted = '0h 00m';
-      data.updatedAt = new Date().toISOString();
-
+      clearWeekRecordHours(data, weekId);
       await weekRef.set(data, { merge: true });
       return data;
     }
@@ -815,15 +885,7 @@ async function dbClearAllWeekHours(restaurantId, weekId) {
   const all = getLocalRestaurants();
   if (all[restaurantId] && all[restaurantId].weeklyRecords && all[restaurantId].weeklyRecords[weekId]) {
     const wRec = all[restaurantId].weeklyRecords[weekId];
-    if (wRec.workers) {
-      Object.keys(wRec.workers).forEach((wId) => {
-        wRec.workers[wId].shifts = shiftsByDay;
-        wRec.workers[wId].totalMinutes = 0;
-        wRec.workers[wId].formattedTotal = '0h 00m';
-      });
-    }
-    wRec.grandTotalMinutes = 0;
-    wRec.grandTotalFormatted = '0h 00m';
+    clearWeekRecordHours(wRec, weekId);
     saveLocalRestaurants(all);
     return wRec;
   }

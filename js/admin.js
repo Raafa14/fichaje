@@ -207,6 +207,15 @@ async function handleDeleteSelectedWeek() {
   const weekId = getWeekId(selectedWeekMonday);
   const weekRange = getWeekRangeText(selectedWeekMonday);
 
+  const activeCount = countWorkersWithActiveShift(selectedWeekRecord, weekId);
+  if (activeCount > 0) {
+    alert(
+      `No se puede eliminar la "${weekRange}" porque hay ${activeCount === 1 ? '1 trabajador' : activeCount + ' trabajadores'} en turno ahora mismo.\n\n` +
+      `Usa "Borrar todas las horas": borra el resto y conserva el turno en curso.`
+    );
+    return;
+  }
+
   const confirmed = confirm(
     `¿Estás seguro de que deseas eliminar permanentemente de la base de datos el registro de la "${weekRange}"?\n\nEsta acción borrará todas las horas registradas de esa semana.`
   );
@@ -223,7 +232,34 @@ async function handleDeleteSelectedWeek() {
   }
 }
 
+// Aplica un registro semanal recién borrado a la memoria (semana seleccionada,
+// semana actual o anterior) para que terminal y cuadrante se vean al momento
+function applyClearedWeekRecord(weekId, updated, workerId = null) {
+  if (updated) {
+    if (!updated.weekId) updated.weekId = weekId;
+    selectedWeekRecord = updated;
+  } else if (selectedWeekRecord) {
+    clearWeekRecordHours(selectedWeekRecord, weekId, workerId);
+  }
+  const rec = selectedWeekRecord;
+  const currentId = getWeekId(getMondayOfDate(new Date()));
+  if (weekId === currentId) {
+    currentWeekRecord = rec;
+  } else if (typeof previousWeekRecord !== 'undefined' && previousWeekRecord && previousWeekRecord.weekId === weekId) {
+    previousWeekRecord = rec;
+  }
+}
+
+// Texto del aviso cuando hay trabajadores en turno que no se van a borrar
+function activeShiftNotice(count) {
+  if (!count) return '';
+  return count === 1
+    ? 'Hay 1 trabajador en turno ahora mismo: su turno en curso y los fichajes de ese día NO se borran.'
+    : `Hay ${count} trabajadores en turno ahora mismo: sus turnos en curso y los fichajes de ese día NO se borran.`;
+}
+
 // Borra las horas de un empleado específico en la semana seleccionada (SIN eliminar al trabajador)
+// Si está en turno, se conserva su turno en curso y los fichajes de ese día.
 async function handleClearWorkerWeekHours(workerId) {
   if (!activeRestaurant || !selectedWeekMonday) return;
   const weekId = getWeekId(selectedWeekMonday);
@@ -233,39 +269,27 @@ async function handleClearWorkerWeekHours(workerId) {
     (selectedWeekRecord && selectedWeekRecord.workers && selectedWeekRecord.workers[workerId]) ||
     currentWorkers.find((w) => String(w.id) === String(workerId));
   const workerName = wData ? wData.name : 'este empleado';
+  const isActive = countWorkersWithActiveShift(selectedWeekRecord, weekId, workerId) > 0;
 
   const confirmed = confirm(
-    `¿Deseas borrar y reiniciar a 0h las horas de ${workerName} para la "${weekRange}"?\n\n(El trabajador seguirá dado de alta en la plantilla, solo se borran sus horas de esta semana)`
+    `¿Deseas borrar y reiniciar a 0h las horas de ${workerName} para la "${weekRange}"?\n\n` +
+    (isActive ? `${workerName} está en turno ahora mismo: su turno en curso y los fichajes de ese día NO se borran.\n\n` : '') +
+    `(El trabajador seguirá dado de alta en la plantilla, solo se borran sus horas de esta semana)`
   );
   if (!confirmed) return;
 
   try {
     const updated = await dbClearWorkerWeekHours(activeRestaurant.id, weekId, String(workerId));
-    if (updated) {
-      selectedWeekRecord = updated;
-    } else if (selectedWeekRecord && selectedWeekRecord.workers && selectedWeekRecord.workers[workerId]) {
-      const shiftsByDay = {};
-      DAYS_OF_WEEK.forEach((d) => (shiftsByDay[d] = []));
-      selectedWeekRecord.workers[workerId].shifts = shiftsByDay;
-      selectedWeekRecord.workers[workerId].totalMinutes = 0;
-      selectedWeekRecord.workers[workerId].formattedTotal = '0h 00m';
-    }
+    applyClearedWeekRecord(weekId, updated, String(workerId));
 
-    const currentMonday = getMondayOfDate(new Date());
-    if (isSameDate(selectedWeekMonday, currentMonday)) {
-      if (currentWeekRecord && currentWeekRecord.workers && currentWeekRecord.workers[workerId]) {
-        const shiftsByDay = {};
-        DAYS_OF_WEEK.forEach((d) => (shiftsByDay[d] = []));
-        currentWeekRecord.workers[workerId].shifts = shiftsByDay;
-        currentWeekRecord.workers[workerId].totalMinutes = 0;
-        currentWeekRecord.workers[workerId].formattedTotal = '0h 00m';
-      }
-      renderTerminalWorkers();
-    }
-
+    renderTerminalWorkers();
     renderWeeklyTable();
     await refreshHistoricalWeeksDropdown();
-    showToast(`Horas de ${workerName} borradas para esta semana.`);
+    showToast(
+      isActive
+        ? `Horas de ${workerName} borradas. Se conserva su turno en curso.`
+        : `Horas de ${workerName} borradas para esta semana.`
+    );
   } catch (err) {
     console.error('Error al borrar horas del trabajador:', err);
     showToast('Error al borrar horas: ' + err.message);
@@ -307,6 +331,7 @@ async function handleDeleteShift(workerId, day, index) {
 }
 
 // Borra todas las horas de toda la semana de todos los empleados (SIN eliminar a los trabajadores)
+// Nunca borra los turnos en curso (gente trabajando ahora) ni los fichajes de ese día.
 async function handleClearAllWeekHours() {
   if (!activeRestaurant || !selectedWeekMonday) return;
   const weekId = getWeekId(selectedWeekMonday);
@@ -315,10 +340,13 @@ async function handleClearAllWeekHours() {
   const recWorkers = (selectedWeekRecord && selectedWeekRecord.workers) || {};
   const workerCount = Object.keys(recWorkers).length;
   const totalText = (selectedWeekRecord && selectedWeekRecord.grandTotalFormatted) || '0h 00m';
+  const activeCount = countWorkersWithActiveShift(selectedWeekRecord, weekId);
+  const notice = activeShiftNotice(activeCount);
 
   const confirmed = confirm(
     `⚠️ BORRAR TODAS LAS HORAS\n\n` +
     `Se borrarán todos los fichajes de los ${workerCount} empleados de la "${weekRange}" (${totalText} en total) y quedarán a 0h.\n\n` +
+    (notice ? notice + '\n\n' : '') +
     `Esta acción no se puede deshacer. Los trabajadores seguirán dados de alta en la plantilla.\n\n` +
     `¿Seguro que quieres borrarlo todo?`
   );
@@ -326,39 +354,16 @@ async function handleClearAllWeekHours() {
 
   try {
     const updated = await dbClearAllWeekHours(activeRestaurant.id, weekId);
-    if (updated) {
-      selectedWeekRecord = updated;
-    } else if (selectedWeekRecord && selectedWeekRecord.workers) {
-      const shiftsByDay = {};
-      DAYS_OF_WEEK.forEach((d) => (shiftsByDay[d] = []));
-      Object.keys(selectedWeekRecord.workers).forEach((wId) => {
-        selectedWeekRecord.workers[wId].shifts = shiftsByDay;
-        selectedWeekRecord.workers[wId].totalMinutes = 0;
-        selectedWeekRecord.workers[wId].formattedTotal = '0h 00m';
-      });
-      selectedWeekRecord.grandTotalMinutes = 0;
-      selectedWeekRecord.grandTotalFormatted = '0h 00m';
-    }
+    applyClearedWeekRecord(weekId, updated);
 
-    const currentMonday = getMondayOfDate(new Date());
-    if (isSameDate(selectedWeekMonday, currentMonday)) {
-      if (currentWeekRecord && currentWeekRecord.workers) {
-        const shiftsByDay = {};
-        DAYS_OF_WEEK.forEach((d) => (shiftsByDay[d] = []));
-        Object.keys(currentWeekRecord.workers).forEach((wId) => {
-          currentWeekRecord.workers[wId].shifts = shiftsByDay;
-          currentWeekRecord.workers[wId].totalMinutes = 0;
-          currentWeekRecord.workers[wId].formattedTotal = '0h 00m';
-        });
-        currentWeekRecord.grandTotalMinutes = 0;
-        currentWeekRecord.grandTotalFormatted = '0h 00m';
-      }
-      renderTerminalWorkers();
-    }
-
+    renderTerminalWorkers();
     renderWeeklyTable();
     await refreshHistoricalWeeksDropdown();
-    showToast(`Cuadrante de la semana "${weekRange}" reiniciado a 0h.`);
+    showToast(
+      activeCount
+        ? `Horas de la semana borradas. Se conservan ${activeCount === 1 ? '1 turno en curso' : activeCount + ' turnos en curso'}.`
+        : `Cuadrante de la semana "${weekRange}" reiniciado a 0h.`
+    );
   } catch (err) {
     console.error('Error al reiniciar cuadrante semanal:', err);
     showToast('Error al reiniciar cuadrante: ' + err.message);
@@ -531,6 +536,12 @@ async function handleAddWorker(e) {
     return;
   }
 
+  if (pin && currentWorkers.some((w) => w.pin && String(w.pin).trim() === pin)) {
+    showToast('Ese PIN ya lo usa otro trabajador. Elige un PIN distinto.');
+    if (pinInput) pinInput.focus();
+    return;
+  }
+
   const alreadyExists = currentWorkers.some(
     (w) => w.name.trim().toLowerCase() === name.toLowerCase() && w.role.toLowerCase() === role.toLowerCase()
   );
@@ -608,6 +619,102 @@ async function handleDeleteWorker(workerId) {
   } catch (err) {
     console.error('Error eliminando trabajador:', err);
     showToast('Error al eliminar trabajador.');
+  }
+}
+
+// --- EDITAR TRABAJADOR (NOMBRE Y PIN) ---
+
+function openEditWorkerModal(workerId) {
+  const worker = currentWorkers.find((w) => String(w.id) === String(workerId));
+  if (!worker) return;
+  const modal = document.getElementById('edit-worker-modal');
+  document.getElementById('edit-worker-id').value = String(worker.id);
+  document.getElementById('edit-worker-name').value = worker.name || '';
+  document.getElementById('edit-worker-pin').value = worker.pin ? String(worker.pin) : '';
+  document.getElementById('edit-worker-desc').textContent =
+    `Cambia el nombre o el PIN de fichaje de ${worker.name || 'este trabajador'}. Las horas registradas no se tocan.`;
+  const errorEl = document.getElementById('edit-worker-error');
+  errorEl.textContent = '';
+  errorEl.classList.add('hidden');
+
+  cancelModalClose(modal);
+  modal.classList.remove('hidden');
+  lockBodyScroll();
+  setTimeout(() => document.getElementById('edit-worker-name').focus(), 50);
+}
+
+function closeEditWorkerModal() {
+  const modal = document.getElementById('edit-worker-modal');
+  if (modal) hideModalAnimated(modal);
+  unlockBodyScroll();
+}
+
+function showEditWorkerError(msg, field) {
+  const errorEl = document.getElementById('edit-worker-error');
+  errorEl.textContent = msg;
+  errorEl.classList.remove('hidden');
+  if (field) document.getElementById(field).focus();
+}
+
+async function handleSaveWorkerEdit(e) {
+  e.preventDefault();
+  if (!activeRestaurant) return;
+  const workerId = document.getElementById('edit-worker-id').value;
+  const worker = currentWorkers.find((w) => String(w.id) === String(workerId));
+  if (!worker) return;
+
+  const name = document.getElementById('edit-worker-name').value.trim().replace(/\s+/g, ' ');
+  const pin = document.getElementById('edit-worker-pin').value.trim();
+  const oldPin = worker.pin ? String(worker.pin).trim() : '';
+
+  if (!name) return showEditWorkerError('El nombre no puede estar vacío.', 'edit-worker-name');
+  // Sin PIN solo se permite si ya no tenía (lo elegirá en su primer fichaje)
+  if (!(pin === '' && oldPin === '') && !/^\d{4}$/.test(pin)) {
+    return showEditWorkerError('El PIN debe tener exactamente 4 números (ej: 1234).', 'edit-worker-pin');
+  }
+  const others = currentWorkers.filter((w) => String(w.id) !== String(workerId));
+  if (pin && others.some((w) => w.pin && String(w.pin).trim() === pin)) {
+    return showEditWorkerError('Ese PIN ya lo usa otro trabajador. Elige un PIN distinto.', 'edit-worker-pin');
+  }
+  const role = (worker.role || '').toLowerCase();
+  if (others.some((w) => (w.name || '').trim().toLowerCase() === name.toLowerCase() && (w.role || '').toLowerCase() === role)) {
+    return showEditWorkerError(`Ya existe otro trabajador llamado "${name}" (${worker.role}).`, 'edit-worker-name');
+  }
+
+  const changes = {};
+  if (name !== worker.name) changes.name = name;
+  if (pin !== oldPin) changes.pin = pin;
+  if (Object.keys(changes).length === 0) {
+    closeEditWorkerModal();
+    return;
+  }
+
+  const submitBtn = document.getElementById('edit-worker-submit-btn');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Guardando...';
+  try {
+    await dbUpdateWorker(activeRestaurant.id, workerId, changes);
+
+    Object.assign(worker, changes);
+    if (changes.name) {
+      const wKey = String(workerId);
+      [currentWeekRecord, selectedWeekRecord, typeof previousWeekRecord !== 'undefined' ? previousWeekRecord : null].forEach((rec) => {
+        if (rec && rec.workers && rec.workers[wKey]) rec.workers[wKey].name = changes.name;
+      });
+    }
+
+    renderTerminalWorkers();
+    renderAdminWorkersList();
+    renderWeeklyTable();
+    closeEditWorkerModal();
+    const what = changes.name && changes.pin !== undefined ? 'Nombre y PIN actualizados' : changes.name ? 'Nombre actualizado' : 'PIN actualizado';
+    showToast(`${what}: ${name}.`);
+  } catch (err) {
+    console.error('Error editando trabajador:', err);
+    showEditWorkerError('No se pudo guardar: ' + err.message);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Guardar';
   }
 }
 
@@ -698,6 +805,10 @@ function renderAdminWorkersList() {
       <td data-label="PIN Fichaje">${pinDisplay}</td>
       <td data-label="Estado">${statusDisplay}</td>
       <td class="cell-actions">
+        <button type="button" class="btn-edit-sm" onclick="openEditWorkerModal('${worker.id}')" title="Editar nombre y PIN" aria-label="Editar nombre y PIN de ${workerName}">
+          <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+          Editar
+        </button>
         <button type="button" class="btn-danger-sm" onclick="handleDeleteWorker('${worker.id}')" title="Eliminar trabajador permanentemente de la empresa">
           <svg class="flat-svg-icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           Eliminar Trabajador
