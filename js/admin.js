@@ -153,6 +153,12 @@ async function handleSelectHistoricalWeek(weekId) {
 async function loadAndRenderSelectedWeek() {
   if (!activeRestaurant) return;
 
+  const loadingWeekId = selectedWeekMonday ? getWeekId(selectedWeekMonday) : null;
+  if (loadingWeekId !== selectionWeekId) {
+    selectedWorkerIds.clear();
+    selectionWeekId = loadingWeekId;
+  }
+
   const currentMonday = getMondayOfDate(new Date());
   const isCurrentWeek = isSameDate(selectedWeekMonday, currentMonday);
   const isPastWeek = selectedWeekMonday < currentMonday;
@@ -330,6 +336,102 @@ async function handleDeleteShift(workerId, day, index) {
   }
 }
 
+// --- SELECCIÓN DE TRABAJADORES EN EL CUADRANTE (borrar horas de los marcados) ---
+
+const selectedWorkerIds = new Set();
+let selectionWeekId = null;
+
+function toggleWorkerSelection(workerId, checked) {
+  if (checked) selectedWorkerIds.add(String(workerId));
+  else selectedWorkerIds.delete(String(workerId));
+  updateSelectionControls();
+}
+
+function getShownWorkerCheckboxes() {
+  return [...document.querySelectorAll('#weekly-table-body .worker-select-cb')];
+}
+
+function toggleSelectAllWorkers() {
+  const boxes = getShownWorkerCheckboxes();
+  const allSelected = boxes.length > 0 && boxes.every((cb) => selectedWorkerIds.has(cb.value));
+  boxes.forEach((cb) => {
+    cb.checked = !allSelected;
+    if (allSelected) selectedWorkerIds.delete(cb.value);
+    else selectedWorkerIds.add(cb.value);
+  });
+  updateSelectionControls();
+}
+
+function updateSelectionControls() {
+  const count = selectedWorkerIds.size;
+  const btn = document.getElementById('btn-clear-selected');
+  const label = document.getElementById('btn-clear-selected-label');
+  if (btn) btn.disabled = count === 0;
+  if (label) label.textContent = count ? `Borrar seleccionados (${count})` : 'Borrar seleccionados';
+
+  const boxes = getShownWorkerCheckboxes();
+  const allSelected = boxes.length > 0 && boxes.every((cb) => selectedWorkerIds.has(cb.value));
+  const toggleBtn = document.getElementById('btn-toggle-select-all');
+  if (toggleBtn) {
+    toggleBtn.disabled = boxes.length === 0;
+    toggleBtn.textContent = allSelected ? 'Quitar selección' : 'Seleccionar todos';
+    toggleBtn.setAttribute('aria-pressed', allSelected ? 'true' : 'false');
+  }
+  boxes.forEach((cb) => {
+    const row = cb.closest('tr');
+    if (row) row.classList.toggle('is-selected', selectedWorkerIds.has(cb.value));
+  });
+}
+
+// Borra las horas de los trabajadores marcados en la semana seleccionada.
+// Igual que el resto de borrados: nunca quita un turno en curso ni los fichajes de ese día.
+async function handleClearSelectedWorkersHours() {
+  if (!activeRestaurant || !selectedWeekMonday || selectedWorkerIds.size === 0) return;
+  const weekId = getWeekId(selectedWeekMonday);
+  const weekRange = getWeekRangeText(selectedWeekMonday);
+  const ids = [...selectedWorkerIds];
+
+  const nameOf = (id) => {
+    const rec = selectedWeekRecord && selectedWeekRecord.workers && selectedWeekRecord.workers[id];
+    const w = currentWorkers.find((x) => String(x.id) === String(id));
+    return (rec && rec.name) || (w && w.name) || 'Empleado';
+  };
+  const names = ids.map(nameOf);
+  const activeNames = ids.filter((id) => countWorkersWithActiveShift(selectedWeekRecord, weekId, id) > 0).map(nameOf);
+
+  const confirmed = confirm(
+    `¿Borrar las horas de ${ids.length === 1 ? 'este trabajador' : `estos ${ids.length} trabajadores`} en la "${weekRange}"?\n\n` +
+    `• ${names.join('\n• ')}\n\n` +
+    (activeNames.length
+      ? `En turno ahora mismo: ${activeNames.join(', ')}. Su turno en curso y los fichajes de ese día NO se borran.\n\n`
+      : '') +
+    `Esta acción no se puede deshacer. Los trabajadores seguirán dados de alta en la plantilla.`
+  );
+  if (!confirmed) return;
+
+  const btn = document.getElementById('btn-clear-selected');
+  if (btn) btn.disabled = true;
+  try {
+    const updated = await dbClearSelectedWorkersWeekHours(activeRestaurant.id, weekId, ids);
+    if (updated) {
+      applyClearedWeekRecord(weekId, updated);
+    } else {
+      ids.forEach((id) => applyClearedWeekRecord(weekId, null, id));
+    }
+    selectedWorkerIds.clear();
+
+    renderTerminalWorkers();
+    renderWeeklyTable();
+    await refreshHistoricalWeeksDropdown();
+    const base = ids.length === 1 ? `Horas de ${names[0]} borradas.` : `Horas de ${ids.length} trabajadores borradas.`;
+    showToast(activeNames.length ? `${base} Se conservan los turnos en curso.` : base);
+  } catch (err) {
+    console.error('Error al borrar horas de los seleccionados:', err);
+    showToast('Error al borrar horas: ' + err.message);
+    updateSelectionControls();
+  }
+}
+
 // Borra todas las horas de toda la semana de todos los empleados (SIN eliminar a los trabajadores)
 // Nunca borra los turnos en curso (gente trabajando ahora) ni los fichajes de ese día.
 async function handleClearAllWeekHours() {
@@ -441,6 +543,8 @@ function renderWeeklyTable() {
     if (hoursSummaryEl) {
       hoursSummaryEl.textContent = '0h 00m';
     }
+    selectedWorkerIds.clear();
+    updateSelectionControls();
     return;
   }
 
@@ -495,9 +599,16 @@ function renderWeeklyTable() {
 
     tr.innerHTML = `
       <td>
-        <strong>${workerRecord.name || wData.name}</strong><br>
-        <small>${workerRecord.role || wData.role}</small>
-        ${workerPinText}
+        <div class="worker-select-row">
+          <label class="worker-select no-print" title="Seleccionar para borrar sus horas">
+            <input type="checkbox" class="worker-select-cb" value="${id}" ${selectedWorkerIds.has(String(id)) ? 'checked' : ''} onchange="toggleWorkerSelection('${id}', this.checked)" aria-label="Seleccionar a ${workerRecord.name || wData.name}">
+          </label>
+          <div class="worker-select-info">
+            <strong>${workerRecord.name || wData.name}</strong><br>
+            <small>${workerRecord.role || wData.role}</small>
+            ${workerPinText}
+          </div>
+        </div>
       </td>
       ${daysHtml}
       <td class="total-hours-cell" data-label="Total horas">${formatDuration(totalMins)}</td>
@@ -514,6 +625,13 @@ function renderWeeklyTable() {
   if (hoursSummaryEl) {
     hoursSummaryEl.textContent = formatDuration(grandTotalMinutes);
   }
+
+  // Quitar de la selección a quien ya no aparece en el cuadrante
+  const shown = new Set([...workerIds].map(String));
+  [...selectedWorkerIds].forEach((id) => {
+    if (!shown.has(id)) selectedWorkerIds.delete(id);
+  });
+  updateSelectionControls();
 }
 
 // --- GESTIÓN DE TRABAJADORES (ALTA Y BAJA) ---

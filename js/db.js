@@ -892,6 +892,41 @@ async function dbClearAllWeekHours(restaurantId, weekId) {
   return null;
 }
 
+// 13a. Borrar las horas de varios empleados seleccionados en una semana
+// (nunca borra los turnos en curso ni los fichajes de ese día)
+async function dbClearSelectedWorkersWeekHours(restaurantId, weekId, workerIds) {
+  const ids = (workerIds || []).map(String);
+  const apply = (rec) => {
+    ids.forEach((id) => {
+      if (rec.workers && rec.workers[id]) clearWeekRecordHours(rec, weekId, id);
+    });
+  };
+
+  if (isUsingFirebase()) {
+    const weekRef = getFirestoreDb()
+      .collection('restaurants')
+      .doc(restaurantId)
+      .collection('weekly_records')
+      .doc(weekId);
+    const snap = await weekRef.get();
+    if (snap.exists) {
+      const data = snap.data();
+      apply(data);
+      await weekRef.set(data, { merge: true });
+      return data;
+    }
+  }
+
+  const all = getLocalRestaurants();
+  const rec = all[restaurantId] && all[restaurantId].weeklyRecords && all[restaurantId].weeklyRecords[weekId];
+  if (rec) {
+    apply(rec);
+    saveLocalRestaurants(all);
+    return rec;
+  }
+  return null;
+}
+
 // 13b. Borrar un único fichaje (un turno de un día) de un empleado en una semana
 async function dbDeleteShift(restaurantId, weekId, workerId, day, index) {
   const apply = (rec) => {
