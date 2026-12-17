@@ -418,6 +418,8 @@ async function dbGetOrCreateWeekRecord(restaurantId, mondayDate, workersList) {
     const snap = await weekRef.get();
     if (snap.exists) {
       const data = snap.data();
+      if (!data.workers) data.workers = {};
+      const addedFields = []; // solo se escriben los trabajadores nuevos, nunca el mapa entero
       let updated = false;
       workersList.forEach((w) => {
         if (!data.workers[w.id]) {
@@ -431,11 +433,12 @@ async function dbGetOrCreateWeekRecord(restaurantId, mondayDate, workersList) {
             totalMinutes: 0,
             formattedTotal: '0h 00m'
           };
+          addedFields.push(new firebase.firestore.FieldPath('workers', String(w.id)), data.workers[w.id]);
           updated = true;
         }
       });
       if (updated) {
-        await weekRef.update({ workers: data.workers });
+        await weekRef.update(...addedFields);
       }
       return data;
     } else {
@@ -579,26 +582,34 @@ async function dbPersistWeekRecord(restaurantId, weekId, record) {
 }
 
 // 7. Guardar o Actualizar Fichaje (Entrada / Salida) y Calcular Horas Semanales
-async function dbSavePunch(restaurantId, workerId, timeHHMM) {
-  const now = new Date();
-  const currentMonday = getMondayOfDate(now);
+//
+// Con Firestore el fichaje se guarda en una transacción: se lee la semana tal
+// como está en la nube en ese momento, se aplica el fichaje y se guarda. Así un
+// dispositivo con datos antiguos (tablet o móvil que estaba en reposo, conexión
+// lenta, dos fichajes a la vez en dos dispositivos) nunca pisa los fichajes que
+// otros han hecho mientras tanto (antes se borraban entradas ajenas y parecía que
+// a esas personas "se les cerraba" el turno).
+//
+// expectedAction ('in' | 'out', opcional): lo que la persona confirmó en pantalla.
+// Si los datos reales dicen otra cosa (p. ej. ya fichó la entrada en otro
+// dispositivo), no se guarda nada y se avisa, para no cerrar un turno sin querer.
+
+function punchStateChangedError(workerName, open) {
+  const msg = open
+    ? `${workerName} ya tenía la entrada registrada a las ${open.shift.in} (desde otro dispositivo). No se ha cambiado nada: revisa la pantalla y vuelve a fichar si quieres salir.`
+    : `${workerName} ya no tiene un turno abierto (se registró la salida desde otro dispositivo). No se ha cambiado nada: revisa la pantalla y vuelve a fichar si quieres entrar.`;
+  return Object.assign(new Error(msg), { code: 'gastrotime/punch-state-changed' });
+}
+
+// Aplica el fichaje sobre currentWeekRecord / previousWeekRecord (en memoria)
+function applyPunchInMemory(workerId, timeHHMM, now, expectedAction) {
   const today = getDayNameOfDate(now);
-  const weekId = getWeekId(currentMonday);
-
-  // Si la app sigue abierta desde la semana pasada, cargar la semana actual
-  if (!currentWeekRecord || (currentWeekRecord.weekId && currentWeekRecord.weekId !== weekId)) {
-    currentWeekRecord = await dbGetOrCreateWeekRecord(restaurantId, currentMonday, currentWorkers);
-    if (typeof resubscribeWeekListeners === 'function') resubscribeWeekListeners(restaurantId);
-  }
-  // El lunes, releer la semana anterior por si hay un turno del domingo sin cerrar
-  if (currentMonday.getDate() === now.getDate()) {
-    await dbLoadPreviousWeekRecord(restaurantId);
-  }
-
+  const weekId = getWeekId(getMondayOfDate(now));
   const wKey = String(workerId);
   const worker = currentWorkers.find((w) => String(w.id) === wKey);
   const workerName = worker ? worker.name : 'Trabajador';
 
+  if (!currentWeekRecord.workers) currentWeekRecord.workers = {};
   if (!currentWeekRecord.workers[wKey]) {
     const shiftsByDay = {};
     DAYS_OF_WEEK.forEach((d) => (shiftsByDay[d] = []));
@@ -617,6 +628,10 @@ async function dbSavePunch(restaurantId, workerId, timeHHMM) {
   let targetWeekId = weekId;
 
   const open = findOpenShift(wKey, now);
+  if (expectedAction === 'in' || expectedAction === 'out') {
+    if ((expectedAction === 'out') !== Boolean(open)) throw punchStateChangedError(workerName, open);
+  }
+
   if (open) {
     open.shift.out = timeHHMM;
     targetRecord = open.record;
@@ -626,6 +641,7 @@ async function dbSavePunch(restaurantId, workerId, timeHHMM) {
       : `Salida registrada para ${workerName} a las ${timeHHMM}`;
   } else {
     const workerRecord = currentWeekRecord.workers[wKey];
+    if (!workerRecord.shifts) workerRecord.shifts = {};
     if (!workerRecord.shifts[today]) {
       workerRecord.shifts[today] = [];
     }
@@ -645,8 +661,79 @@ async function dbSavePunch(restaurantId, workerId, timeHHMM) {
   targetRecord.grandTotalFormatted = formatDuration(grandTotal);
   targetRecord.updatedAt = new Date().toISOString();
 
-  await dbPersistWeekRecord(restaurantId, targetWeekId, targetRecord);
+  return { actionDone, targetRecord, targetWeekId };
+}
 
+async function dbSavePunch(restaurantId, workerId, timeHHMM, expectedAction = null) {
+  const now = new Date();
+  const currentMonday = getMondayOfDate(now);
+  const weekId = getWeekId(currentMonday);
+
+  if (isUsingFirebase()) {
+    const db = getFirestoreDb();
+    const weeksRef = db.collection('restaurants').doc(restaurantId).collection('weekly_records');
+    const prevMonday = new Date(currentMonday);
+    prevMonday.setDate(prevMonday.getDate() - 7);
+    const prevWeekId = getWeekId(prevMonday);
+    const weekRef = weeksRef.doc(weekId);
+    const prevRef = weeksRef.doc(prevWeekId);
+
+    // Si la app sigue abierta desde la semana pasada, cambiar las escuchas a la semana actual
+    const weekChanged = !currentWeekRecord || (currentWeekRecord.weekId && currentWeekRecord.weekId !== weekId);
+
+    // Copia de lo leído de la nube, sin el fichaje: si el guardado falla, la
+    // pantalla muestra los datos reales y no un fichaje que no se guardó
+    let fresh = null;
+    let result;
+    try {
+      result = await db.runTransaction(async (tx) => {
+        const curSnap = await tx.get(weekRef);
+        const prevSnap = await tx.get(prevRef);
+        const cur = curSnap.exists ? curSnap.data() : createEmptyWeekRecord(currentMonday, currentWorkers);
+        if (!cur.weekId) cur.weekId = weekId;
+        const prev = prevSnap.exists ? { weekId: prevWeekId, ...prevSnap.data() } : null;
+        fresh = { cur: JSON.parse(JSON.stringify(cur)), prev: prev && JSON.parse(JSON.stringify(prev)) };
+        currentWeekRecord = cur;
+        previousWeekRecord = prev;
+
+        const res = applyPunchInMemory(workerId, timeHHMM, now, expectedAction);
+        const targetRef = res.targetWeekId === weekId ? weekRef : weeksRef.doc(res.targetWeekId);
+        tx.set(targetRef, res.targetRecord, { merge: true });
+        return res;
+      });
+    } catch (err) {
+      if (fresh) {
+        currentWeekRecord = fresh.cur;
+        previousWeekRecord = fresh.prev;
+      }
+      if (err && err.code === 'gastrotime/punch-state-changed') throw err;
+      const offline =
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        /unavailable|offline|network/i.test(`${(err && err.code) || ''} ${(err && err.message) || ''}`);
+      if (offline) {
+        throw Object.assign(
+          new Error('sin conexión a internet. El fichaje NO se ha guardado: comprueba la conexión y vuelve a intentarlo.'),
+          { code: 'gastrotime/offline' }
+        );
+      }
+      throw err;
+    }
+
+    if (weekChanged && typeof resubscribeWeekListeners === 'function') resubscribeWeekListeners(restaurantId);
+    return result.actionDone;
+  }
+
+  // Modo local (sin Firestore): un único dispositivo, misma lógica en memoria
+  if (!currentWeekRecord || (currentWeekRecord.weekId && currentWeekRecord.weekId !== weekId)) {
+    currentWeekRecord = await dbGetOrCreateWeekRecord(restaurantId, currentMonday, currentWorkers);
+  }
+  // El lunes, releer la semana anterior por si hay un turno del domingo sin cerrar
+  if (currentMonday.getDate() === now.getDate()) {
+    await dbLoadPreviousWeekRecord(restaurantId);
+  }
+
+  const { actionDone, targetRecord, targetWeekId } = applyPunchInMemory(workerId, timeHHMM, now, expectedAction);
+  await dbPersistWeekRecord(restaurantId, targetWeekId, targetRecord);
   return actionDone;
 }
 
@@ -828,6 +915,20 @@ function clearWeekRecordHours(record, weekId, workerId = null, now = new Date())
   return record;
 }
 
+// Lee la semana y la modifica en una transacción: si alguien ficha justo a la
+// vez, Firestore repite la operación con los datos nuevos y no se pierde nada.
+// mutate(data) devuelve true si hay que guardar. Devuelve los datos guardados o null.
+async function dbMutateWeekInTransaction(weekRef, mutate) {
+  return getFirestoreDb().runTransaction(async (tx) => {
+    const snap = await tx.get(weekRef);
+    if (!snap.exists) return null;
+    const data = snap.data();
+    if (!mutate(data)) return null;
+    tx.set(weekRef, data, { merge: true });
+    return data;
+  });
+}
+
 // 12. Borrar las horas registradas de un empleado en una semana concreta
 // (nunca borra un turno en curso ni los fichajes de ese día)
 async function dbClearWorkerWeekHours(restaurantId, weekId, workerId) {
@@ -839,15 +940,12 @@ async function dbClearWorkerWeekHours(restaurantId, weekId, workerId) {
       .collection('weekly_records')
       .doc(weekId);
 
-    const snap = await weekRef.get();
-    if (snap.exists) {
-      const data = snap.data();
-      if (data.workers && data.workers[workerId]) {
-        clearWeekRecordHours(data, weekId, workerId);
-        await weekRef.set(data, { merge: true });
-        return data;
-      }
-    }
+    const saved = await dbMutateWeekInTransaction(weekRef, (data) => {
+      if (!(data.workers && data.workers[workerId])) return false;
+      clearWeekRecordHours(data, weekId, workerId);
+      return true;
+    });
+    if (saved) return saved;
   }
 
   const all = getLocalRestaurants();
@@ -873,13 +971,11 @@ async function dbClearAllWeekHours(restaurantId, weekId) {
       .collection('weekly_records')
       .doc(weekId);
 
-    const snap = await weekRef.get();
-    if (snap.exists) {
-      const data = snap.data();
+    const saved = await dbMutateWeekInTransaction(weekRef, (data) => {
       clearWeekRecordHours(data, weekId);
-      await weekRef.set(data, { merge: true });
-      return data;
-    }
+      return true;
+    });
+    if (saved) return saved;
   }
 
   const all = getLocalRestaurants();
@@ -908,13 +1004,11 @@ async function dbClearSelectedWorkersWeekHours(restaurantId, weekId, workerIds) 
       .doc(restaurantId)
       .collection('weekly_records')
       .doc(weekId);
-    const snap = await weekRef.get();
-    if (snap.exists) {
-      const data = snap.data();
+    const saved = await dbMutateWeekInTransaction(weekRef, (data) => {
       apply(data);
-      await weekRef.set(data, { merge: true });
-      return data;
-    }
+      return true;
+    });
+    if (saved) return saved;
   }
 
   const all = getLocalRestaurants();
@@ -952,15 +1046,7 @@ async function dbDeleteShift(restaurantId, weekId, workerId, day, index) {
       .doc(restaurantId)
       .collection('weekly_records')
       .doc(weekId);
-    const snap = await weekRef.get();
-    if (snap.exists) {
-      const data = snap.data();
-      if (apply(data)) {
-        await weekRef.set(data, { merge: true });
-        return data;
-      }
-    }
-    return null;
+    return dbMutateWeekInTransaction(weekRef, (data) => apply(data));
   }
 
   const all = getLocalRestaurants();

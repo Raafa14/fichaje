@@ -289,7 +289,8 @@ async function confirmClockAction() {
   confirmBtn.textContent = 'Guardando...';
 
   try {
-    const msg = await dbSavePunch(activeRestaurant.id, pendingWorkerId, nowTime);
+    const expected = document.getElementById('clock-modal').dataset.action || null;
+    const msg = await dbSavePunch(activeRestaurant.id, pendingWorkerId, nowTime, expected);
     closeClockModal();
     renderTerminalWorkers();
     const punchedCard = document.querySelector(`.worker-card[data-worker-id="${CSS.escape(String(punchedId))}"]`);
@@ -299,7 +300,15 @@ async function confirmClockAction() {
     }
     showToast(msg);
   } catch (err) {
+    if (err && err.code === 'gastrotime/punch-state-changed') {
+      // Otro dispositivo ya cambió su estado: no se toca nada y se muestra lo real
+      closeClockModal();
+      renderTerminalWorkers();
+      showToast(err.message);
+      return;
+    }
     console.error('Error registrando fichaje:', err);
+    renderTerminalWorkers();
     showToast('Error al registrar fichaje: ' + err.message);
   } finally {
     confirmBtn.disabled = false;
