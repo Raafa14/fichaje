@@ -19,10 +19,11 @@
   <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
 
-  <link rel="stylesheet" href="styles.css?v=2.8">
+  <link rel="stylesheet" href="styles.css?v=2.9">
   <!-- Firebase SDK v10 (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="firebase-config.js"></script>
   <!-- Generador de PDF en cliente para WhatsApp -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -112,6 +113,9 @@
         </button>
         <button type="button" id="nav-admin" class="nav-btn" onclick="requestAdminAccess()" title="Control Semanal">
           <svg class="flat-svg-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span class="nav-text">Control Semanal</span>
+        </button>
+        <button type="button" id="nav-dashboard" class="nav-btn" onclick="openDashboard()" title="Dashboard de control">
+          <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg><span class="nav-text">Dashboard</span>
         </button>
         <button type="button" id="nav-settings" class="nav-btn" onclick="openSettingsModal()" title="Ajustes del Restaurante">
           <svg class="flat-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span class="nav-text">Ajustes</span>
@@ -334,6 +338,130 @@
         </section>
       </div>
     </main>
+
+    <!-- DASHBOARD DE CONTROL (acceso con cuenta de Firebase) -->
+    <main id="dashboard-section" class="container dash no-print hidden" aria-labelledby="dash-title">
+      <section class="card dash-head no-print">
+        <div class="dash-head-text">
+          <span id="dash-week-pill" class="dash-pill">Semana actual</span>
+          <h2 id="dash-title" class="dash-title">Dashboard</h2>
+          <p id="dash-user" class="dash-sub"></p>
+        </div>
+        <div class="dash-head-actions">
+          <button type="button" class="btn btn-outline" onclick="dashNavigateWeek(-1)" aria-label="Semana anterior">‹ Anterior</button>
+          <button type="button" class="btn btn-secondary" onclick="dashGoToCurrentWeek()">Actual</button>
+          <button type="button" id="dash-next-btn" class="btn btn-outline" onclick="dashNavigateWeek(1)" aria-label="Semana siguiente">Siguiente ›</button>
+          <button type="button" class="btn btn-ghost" onclick="dashRefresh()">Actualizar</button>
+          <button type="button" class="btn btn-ghost dash-logout" onclick="dashLogout()">Cerrar sesión</button>
+        </div>
+      </section>
+
+      <div id="dash-kpis" class="dash-kpis" aria-live="polite"></div>
+
+      <div class="dash-grid">
+        <section class="card">
+          <div class="card-header">
+            <h3>Horas por trabajador</h3>
+            <p>Pulsa un nombre para corregir sus horas.</p>
+          </div>
+          <div id="dash-workers-chart" class="dash-bars"></div>
+        </section>
+        <section class="card">
+          <div class="card-header">
+            <h3>Horas por día</h3>
+            <p>Turnos cerrados de toda la plantilla.</p>
+          </div>
+          <div id="dash-days-chart" class="dash-cols"></div>
+        </section>
+      </div>
+
+      <div class="dash-grid">
+        <section class="card">
+          <div class="card-header">
+            <h3>Avisos</h3>
+            <p>Turnos sin cerrar, turnos raros y fichajes perdidos.</p>
+          </div>
+          <div id="dash-alerts"></div>
+        </section>
+        <section class="card">
+          <div class="card-header">
+            <h3>Actividad de hoy</h3>
+            <p>Entradas y salidas en directo.</p>
+          </div>
+          <div id="dash-activity"></div>
+        </section>
+      </div>
+
+      <section id="dash-editor-card" class="card">
+        <div class="card-header card-header-with-actions">
+          <div class="card-header-text">
+            <h3>Editar horas</h3>
+            <p>Añade fichajes olvidados, corrige horas o quítalas. Se ve al momento en el Control Semanal y queda en el registro.</p>
+          </div>
+          <label class="dash-field dash-field-inline" for="dash-edit-worker">
+            <span>Trabajador</span>
+            <select id="dash-edit-worker" onchange="dashSelectEditWorker(this.value)"></select>
+          </label>
+        </div>
+        <div id="dash-editor"></div>
+      </section>
+
+      <section id="dash-log-card" class="card">
+        <div class="card-header card-header-with-actions">
+          <div class="card-header-text">
+            <h3>Registro de borrados y cambios</h3>
+            <p>Cada borrado o edición con fecha, hora exacta y dispositivo. Los fichajes que desaparecen sin que nadie los borre salen como posible fallo del sistema.</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="dashExportLogCsv()">Descargar CSV</button>
+        </div>
+        <div class="dash-filters">
+          <label class="dash-field" for="dash-log-type"><span>Tipo</span>
+            <select id="dash-log-type" onchange="dashRenderLog()">
+              <option value="">Todos</option>
+              <option value="borrado_manual">Borrado manual</option>
+              <option value="edicion_manual">Edición manual</option>
+              <option value="fallo_sistema">Posible fallo del sistema</option>
+            </select>
+          </label>
+          <label class="dash-field" for="dash-log-worker"><span>Trabajador</span>
+            <select id="dash-log-worker" onchange="dashRenderLog()"><option value="">Todos</option></select>
+          </label>
+          <label class="dash-field" for="dash-log-from"><span>Desde</span>
+            <input type="date" id="dash-log-from" onchange="dashLoadLog()">
+          </label>
+          <label class="dash-field" for="dash-log-to"><span>Hasta</span>
+            <input type="date" id="dash-log-to" onchange="dashRenderLog()">
+          </label>
+        </div>
+        <div id="dash-log-summary" class="dash-log-summary"></div>
+        <div id="dash-log"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 0: ACCESO AL DASHBOARD -->
+  <div id="dash-login-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dash-login-title">
+    <div class="modal-card">
+      <button type="button" class="modal-close-btn" onclick="closeDashLoginModal()" aria-label="Cerrar" title="Cerrar">
+        <svg class="flat-svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <div class="modal-badge badge-dark">DASHBOARD</div>
+      <h3 id="dash-login-title">Acceso de administrador</h3>
+      <p class="modal-desc">Entra con tu usuario y contraseña. La sesión se cierra al salir del dashboard.</p>
+      <form class="dash-login-form" onsubmit="handleDashLogin(event)">
+        <label class="dash-field" for="dash-login-user"><span>Usuario</span>
+          <input type="text" id="dash-login-user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label class="dash-field" for="dash-login-password"><span>Contraseña</span>
+          <input type="password" id="dash-login-password" autocomplete="current-password" required>
+        </label>
+        <p id="dash-login-error" class="error-text hidden" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeDashLoginModal()">Cancelar</button>
+          <button type="submit" id="dash-login-submit" class="btn btn-primary">Entrar al Dashboard</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- MODAL 1: CONFIRMACIÓN DE FICHAJE -->
@@ -645,5 +773,7 @@
   <script src="js/zones.js?v=2.8"></script>
   <script src="js/print.js?v=2.8"></script>
   <script src="js/main.js?v=2.8"></script>
+  <script src="js/audit.js?v=2.9"></script>
+  <script src="js/dashboard.js?v=2.9"></script>
 </body>
 </html>

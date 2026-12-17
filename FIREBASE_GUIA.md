@@ -109,6 +109,57 @@ service cloud.firestore {
 
 ---
 
+## 📊 Dashboard de control: activar el acceso (una sola vez, 5 minutos)
+
+El Dashboard comprueba el usuario y la contraseña con **Firebase Authentication**, así la contraseña no está escrita en el código de la web.
+
+1. Entra en [console.firebase.google.com](https://console.firebase.google.com) y abre el proyecto **fichajes-emi**.
+2. Menú izquierdo: **Compilación > Authentication** y pulsa **Comenzar** (si sale).
+3. Pestaña **Método de inicio de sesión** > **Correo electrónico/contraseña** > activa el primer interruptor > **Guardar**.
+4. Pestaña **Usuarios** > **Agregar usuario**:
+   - Correo: `raafa14@gastrotime.app`
+   - Contraseña: la que quieras usar (mínimo 6 caracteres)
+5. Listo. En la web pulsa **Dashboard** y entra con usuario `raafa14` y esa contraseña.
+
+Para cambiar la contraseña más adelante: Authentication > Usuarios > los tres puntos del usuario > **Restablecer contraseña** (o bórralo y créalo de nuevo).
+
+La sesión del Dashboard **no se guarda**: se cierra al salir del Dashboard o al recargar la página, para que nadie más pueda entrar desde la tablet del terminal.
+
+### Proteger el registro de borrados (recomendado)
+
+El registro se guarda en `restaurants/{id}/audit_log`. Con estas reglas nadie puede modificarlo ni borrarlo (solo añadir entradas nuevas), y el resto de la app funciona igual que ahora. Pégalas en **Firestore Database > Reglas** y pulsa **Publicar**:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /restaurants/{restId} {
+      allow read, write: if true;
+
+      // Todo lo demás de la app, igual que antes
+      match /{coleccion}/{doc=**} {
+        allow read, write: if coleccion != 'audit_log';
+      }
+
+      // Registro de borrados: se puede leer y añadir, nunca cambiar ni borrar
+      match /audit_log/{entrada} {
+        allow read, create: if true;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
+```
+
+### Cómo distingue un borrado manual de un fallo
+
+- **Borrado manual**: cualquier borrado desde el Control Semanal (un fichaje, horas de un trabajador, seleccionados, toda la semana, semana completa o eliminar trabajador) se apunta con fecha, hora exacta, qué se borró y desde qué dispositivo.
+- **Edición manual**: los cambios hechos desde el editor del Dashboard, con el antes y el después.
+- **Posible fallo del sistema**: cada dispositivo con la app abierta vigila la semana actual y la anterior. Si desaparece un fichaje y en ese momento no hay ningún borrado ni edición manual que lo explique, se apunta como posible fallo con lo que se perdió.
+- Solo se registra lo que ocurra a partir de la instalación de esta versión.
+
+---
+
 ## 🖨️ Sistema de Impresión Remota (Desde el Móvil a la Impresora del PC)
 
 GastroTime incluye un sistema de cola de impresión remota en tiempo real mediante Firebase:
