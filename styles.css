@@ -70,6 +70,19 @@
   --dur: 200ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  /* Cristal (glassmorphism) */
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.84);
+  --glass-bg-soft: rgba(255, 255, 255, 0.5);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-edge: rgba(15, 23, 42, 0.08);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.08);
+  --glass-blur: blur(20px) saturate(170%);
+  --glass-dark-bg: rgba(15, 23, 42, 0.84);
+  --glass-dark-border: rgba(255, 255, 255, 0.08);
+  --glass-dark-blur: blur(18px) saturate(160%);
+
   /* Layout */
   --nav-h: 64px;
   --focus: #2563eb;
@@ -87,10 +100,13 @@ html {
   text-size-adjust: 100%;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  /* clip (no hidden): no crea un contenedor de scroll que se trague la rueda o el dedo.
+     hidden queda solo de respaldo para navegadores sin clip */
   overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100vw;
   width: 100%;
-  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 body {
@@ -104,9 +120,9 @@ body {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100vw;
   width: 100%;
-  overscroll-behavior: none;
 }
 
 /* Sin franja clara bajo la pantalla de acceso */
@@ -4882,4 +4898,302 @@ input[type="checkbox"] {
 
 .dash-time input.is-invalid {
   border-color: var(--danger);
+}
+
+
+/* =============================================================================
+   12. CRISTAL (GLASSMORPHISM)
+   Capa de pantalla: paneles translúcidos sobre un fondo con luz ámbar y verde.
+   Solo @media screen: la impresión sigue en blanco puro.
+   El desenfoque va en los paneles grandes, no en cada tarjeta, para que
+   tablets y móviles modestos no pierdan fluidez.
+   ============================================================================= */
+@media screen {
+  /* Fondo: luz cálida de marca arriba, verde de "en turno" abajo */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60vmax 45vmax at 8% -8%, rgba(245, 158, 11, 0.22), transparent 60%),
+      radial-gradient(50vmax 40vmax at 100% 6%, rgba(99, 102, 241, 0.12), transparent 62%),
+      radial-gradient(55vmax 45vmax at 92% 108%, rgba(5, 150, 105, 0.16), transparent 60%),
+      linear-gradient(180deg, #eef2f7 0%, #e6ebf2 100%);
+  }
+
+  body:has(#auth-view:not(.hidden))::before {
+    background:
+      radial-gradient(55vmax 45vmax at 12% 0%, rgba(245, 158, 11, 0.34), transparent 60%),
+      radial-gradient(50vmax 40vmax at 100% 100%, rgba(5, 150, 105, 0.26), transparent 60%),
+      linear-gradient(160deg, #0f172a 0%, #111c33 55%, #0b1324 100%);
+  }
+
+  body {
+    background-color: var(--slate-100);
+  }
+
+  /* ---- Paneles claros ---- */
+  .card,
+  .clock-banner,
+  .admin-subtabs-bar,
+  .dash-kpi {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  .dash-kpi {
+    border-top: 3px solid var(--slate-200);
+  }
+
+  /* Reloj: el gran número es el protagonista */
+  .clock-banner {
+    background: var(--glass-bg-strong);
+  }
+
+  .live-clock {
+    letter-spacing: -0.03em;
+  }
+
+  /* ---- Tarjetas de trabajador: cristal sin desenfoque propio ---- */
+  .worker-card {
+    background: var(--glass-bg-soft);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 1px 2px var(--glass-edge);
+    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .worker-card:hover {
+      background: rgba(255, 255, 255, 0.78);
+      border-color: rgba(148, 163, 184, 0.6);
+      box-shadow: var(--glass-highlight), 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+  }
+
+  .worker-card.working {
+    background: rgba(236, 253, 245, 0.78);
+    border-color: rgba(110, 231, 183, 0.9);
+  }
+
+  /* ---- Barra superior y navegación inferior: cristal oscuro ---- */
+  /* El desenfoque va en un pseudo-elemento: si estuviera en .topbar, la barra
+     inferior fija del móvil (que vive dentro) se pegaría arriba */
+  .topbar {
+    background: transparent;
+    border-bottom: 1px solid var(--glass-dark-border);
+    isolation: isolate;
+  }
+
+  .topbar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--glass-dark-bg);
+    -webkit-backdrop-filter: var(--glass-dark-blur);
+    backdrop-filter: var(--glass-dark-blur);
+  }
+
+  .brand-badge {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .nav-btn {
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+
+  /* ---- Controles sobre cristal ---- */
+  .btn-outline {
+    background: rgba(255, 255, 255, 0.7);
+    border-color: rgba(148, 163, 184, 0.55);
+  }
+
+  .btn-outline:hover {
+    background: rgba(255, 255, 255, 0.92);
+  }
+
+  .admin-subtabs-bar {
+    padding: 6px;
+  }
+
+  /* ---- Tablas: cabecera y primera columna casi opacas (la columna es fija al desplazar) ---- */
+  .schedule-table th {
+    background: rgba(248, 250, 252, 0.85);
+  }
+
+  .schedule-table th,
+  .schedule-table td {
+    border-color: rgba(203, 213, 225, 0.7);
+  }
+
+  .schedule-table th:first-child,
+  .schedule-table td:first-child {
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  .schedule-table thead th:first-child {
+    background: rgba(248, 250, 252, 0.96);
+  }
+
+  /* ---- Acceso: una sola pieza de cristal oscuro sobre la luz de marca ---- */
+  .auth-wrapper {
+    background: transparent;
+  }
+
+  .auth-card {
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 64px rgba(2, 6, 23, 0.5);
+    -webkit-backdrop-filter: var(--glass-dark-blur);
+    backdrop-filter: var(--glass-dark-blur);
+  }
+
+  .auth-header {
+    background: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .auth-tabs {
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .auth-tab {
+    color: var(--slate-400);
+  }
+
+  .auth-tab:hover {
+    color: #ffffff;
+  }
+
+  .auth-tab.active {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .auth-card .form-group label {
+    color: var(--slate-200);
+  }
+
+  .auth-card input {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: transparent;
+  }
+
+  .auth-card .btn-primary {
+    background: #ffffff;
+    color: var(--slate-900);
+  }
+
+  .auth-card .btn-primary:hover {
+    background: var(--slate-200);
+  }
+
+  .auth-card .error-text {
+    color: #fca5a5;
+  }
+
+  .auth-card :focus-visible {
+    outline-color: #fbbf24;
+  }
+
+  /* ---- Modales: el fondo se desenfoca, la ventana es cristal denso ---- */
+  .modal-backdrop {
+    background: rgba(15, 23, 42, 0.42);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .modal-card {
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 24px 56px rgba(15, 23, 42, 0.28);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  /* ---- Aviso ---- */
+  .toast {
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid var(--glass-dark-border);
+    -webkit-backdrop-filter: var(--glass-dark-blur);
+    backdrop-filter: var(--glass-dark-blur);
+  }
+}
+
+/* Móvil: barra inferior de cristal y tablas como tarjetas de cristal */
+@media screen and (max-width: 768px) {
+  /* Dentro de la barra superior el desenfoque no siempre llega: más opaca para que no se transparente el texto */
+  .topbar-nav {
+    background: rgba(15, 23, 42, 0.94);
+    border-top: 1px solid var(--glass-dark-border);
+    -webkit-backdrop-filter: var(--glass-dark-blur);
+    backdrop-filter: var(--glass-dark-blur);
+  }
+
+  .topbar-nav .nav-btn {
+    border-color: transparent;
+  }
+
+  .schedule-table tr {
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 1px 2px var(--glass-edge);
+  }
+
+  .schedule-table td:first-child {
+    background: transparent;
+  }
+}
+
+/* Sin desenfoque disponible: paneles casi opacos para mantener la lectura */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card,
+  .clock-banner,
+  .admin-subtabs-bar,
+  .dash-kpi,
+  .modal-card,
+  .auth-card {
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .topbar::before,
+  .topbar-nav,
+  .toast {
+    background: var(--slate-900);
+  }
+}
+
+/* Quien pide menos transparencia en el sistema la recibe */
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .clock-banner,
+  .admin-subtabs-bar,
+  .dash-kpi,
+  .modal-card,
+  .auth-card,
+  .worker-card {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .worker-card.working {
+    background: var(--success-bg);
+  }
+
+  .topbar::before,
+  .topbar-nav,
+  .toast {
+    background: var(--slate-900);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
