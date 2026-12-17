@@ -20,11 +20,17 @@ let dashRefreshTimer = null;
 
 // --- Acceso ---
 
+// El dashboard usa su propia instancia de Firebase para que su sesión (raafa14)
+// no cierre la del restaurante en el terminal, y viceversa.
+const DASH_APP_NAME = 'gastrotime-dashboard';
+
 function dashGetAuth() {
   try {
     if (typeof firebase === 'undefined' || typeof firebase.auth !== 'function') return null;
     if (typeof isFirebaseReady === 'function' && !isFirebaseReady()) return null;
-    return firebase.auth();
+    const existing = (firebase.apps || []).find((a) => a.name === DASH_APP_NAME);
+    const app = existing || firebase.initializeApp(firebase.app().options, DASH_APP_NAME);
+    return app.auth();
   } catch (_) {
     return null;
   }

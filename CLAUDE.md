@@ -2,8 +2,8 @@
 
 App vanilla JS de fichaje para restaurantes. Sin build ni dependencias nuevas. Firebase/Firestore (compat v10 por CDN) con respaldo en localStorage.
 Archivos: `index.html`, `styles.css`, `firebase-config.js`, `js/*.js`.
-Orden de scripts (importa, todo es global): utils, state, db, auth, terminal, admin, zones, print, main, audit, dashboard.
-`audit.js` envuelve las funciones de borrado de db.js para registrarlas (no cambia su lógica); `dashboard.js` es el panel con acceso por Firebase Auth (usuario `raafa14` = `raafa14@gastrotime.app`).
+Orden de scripts (importa, todo es global): utils, state, db, auth, terminal, admin, zones, print, main, audit, dashboard, secure-login.
+`audit.js` envuelve las funciones de borrado de db.js para registrarlas (no cambia su lógica); `dashboard.js` es el panel con acceso por Firebase Auth (usuario `raafa14` = `raafa14@gastrotime.app`, en una instancia de Firebase aparte). `secure-login.js`: los restaurantes de `SECURE_RESTAURANTS` (ahora `emigrante`) entran con Firebase Auth (`emigrante@gastrotime.app`); el resto, como siempre.
 
 ## No romper
 - Lógica de datos/cálculo intocable: db.js, auth.js, print.js, zones.js, state.js, utils.js. Solo render/HTML en terminal.js y admin.js.

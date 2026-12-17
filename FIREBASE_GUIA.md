@@ -125,6 +125,16 @@ Para cambiar la contraseña más adelante: Authentication > Usuarios > los tres 
 
 La sesión del Dashboard **no se guarda**: se cierra al salir del Dashboard o al recargar la página, para que nadie más pueda entrar desde la tablet del terminal.
 
+### Acceso seguro del restaurante Emigrante
+
+El terminal de **emigrante** ya no usa la contraseña guardada en la base de datos: la comprueba Firebase Authentication. Los datos (trabajadores, semanas, historial) no se mueven.
+
+1. **Antes de publicar esta versión**, en Authentication > Usuarios > **Agregar usuario**:
+   - Correo: `emigrante@gastrotime.app`
+   - Contraseña: la nueva contraseña del terminal (mínimo 6 caracteres)
+2. Los dispositivos que ya tienen la sesión abierta siguen funcionando. La próxima vez que alguien inicie sesión en "emigrante" tendrá que usar la contraseña nueva; la antigua deja de valer.
+3. Para proteger otro restaurante igual, añade su nombre (en minúsculas, espacios como `_`) a `SECURE_RESTAURANTS` en `js/secure-login.js` y crea su usuario `<nombre>@gastrotime.app`.
+
 ### Proteger el registro de borrados (recomendado)
 
 El registro se guarda en `restaurants/{id}/audit_log`. Con estas reglas nadie puede modificarlo ni borrarlo (solo añadir entradas nuevas), y el resto de la app funciona igual que ahora. Pégalas en **Firestore Database > Reglas** y pulsa **Publicar**:
