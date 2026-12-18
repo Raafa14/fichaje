@@ -514,6 +514,12 @@ function renderWeeklyTable() {
 
   let grandTotalMinutes = 0;
 
+  // Horas sin borrar de semanas anteriores (js/pending.js): columnas Pendiente y A PAGAR
+  const renderWeekId = selectedWeekMonday ? getWeekId(selectedWeekMonday) : weekRec.weekId;
+  const pending = typeof getPendingHoursForWeek === 'function' ? getPendingHoursForWeek(renderWeekId) : null;
+  const pendingByWorker = (pending && pending.byWorker) || {};
+  let grandPendingMinutes = 0;
+
   const currentWorkerIdSet = new Set(currentWorkers.map((w) => String(w.id)));
 
   // En la semana en curso (o futura), mostrar estrictamente los trabajadores activos
@@ -530,11 +536,13 @@ function renderWeeklyTable() {
       })
     ]);
   }
+  // Quien tenga horas pendientes sale siempre, aunque ya no esté en la plantilla
+  Object.keys(pendingByWorker).forEach((id) => workerIds.add(String(id)));
 
   if (workerIds.size === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="11" class="empty-table-cell">
+        <td colspan="13" class="empty-table-cell">
           No hay trabajadores dados de alta esta semana. Añade a tu personal en el formulario superior.
         </td>
       </tr>
@@ -549,7 +557,8 @@ function renderWeeklyTable() {
   }
 
   workerIds.forEach((id) => {
-    const wData = weekRec.workers[id] || currentWorkers.find((w) => String(w.id) === String(id));
+    const wData =
+      weekRec.workers[id] || currentWorkers.find((w) => String(w.id) === String(id)) || pendingByWorker[id];
     if (!wData) return;
 
     const workerRecord = weekRec.workers[id] || {
@@ -560,6 +569,12 @@ function renderWeeklyTable() {
 
     const totalMins = calculateTotalMinutesForWorker(workerRecord);
     grandTotalMinutes += totalMins;
+    const pend = pendingByWorker[id];
+    const pendMins = (pend && pend.minutes) || 0;
+    grandPendingMinutes += pendMins;
+    const pendingCellHtml = pendMins
+      ? `${formatDuration(pendMins)}<small class="pending-days">${pend.days} ${pend.days === 1 ? 'día' : 'días'}</small>`
+      : '—';
 
     const tr = document.createElement('tr');
     let daysHtml = '';
@@ -611,7 +626,9 @@ function renderWeeklyTable() {
         </div>
       </td>
       ${daysHtml}
-      <td class="total-hours-cell" data-label="Total horas">${formatDuration(totalMins)}</td>
+      <td class="total-hours-cell" data-label="Total semana">${formatDuration(totalMins)}</td>
+      <td class="pending-hours-cell${pendMins ? ' has-pending' : ''}" data-label="Pendiente sem. anteriores">${pendingCellHtml}</td>
+      <td class="pay-total-cell" data-label="A pagar">${formatDuration(totalMins + pendMins)}</td>
       <td class="print-only-col"></td>
       <td class="no-print cell-actions" data-label="Acción">
         ${actionBtnHtml}
@@ -620,6 +637,19 @@ function renderWeeklyTable() {
 
     tbody.appendChild(tr);
   });
+
+  // Fila de totales (semana, pendiente y a pagar)
+  const totalTr = document.createElement('tr');
+  totalTr.className = 'weekly-total-row';
+  totalTr.innerHTML = `
+    <td colspan="8" class="weekly-total-label">TOTAL</td>
+    <td class="total-hours-cell" data-label="Total semana">${formatDuration(grandTotalMinutes)}</td>
+    <td class="pending-hours-cell" data-label="Pendiente sem. anteriores">${grandPendingMinutes ? formatDuration(grandPendingMinutes) : '—'}</td>
+    <td class="pay-total-cell" data-label="A pagar">${formatDuration(grandTotalMinutes + grandPendingMinutes)}</td>
+    <td class="print-only-col"></td>
+    <td class="no-print"></td>
+  `;
+  tbody.appendChild(totalTr);
 
   const hoursSummaryEl = document.getElementById('week-hours-summary-num');
   if (hoursSummaryEl) {

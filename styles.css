@@ -5197,3 +5197,161 @@ input[type="checkbox"] {
     backdrop-filter: none;
   }
 }
+
+/* =============================================================================
+   13. HORAS PENDIENTES DE SEMANAS ANTERIORES (js/pending.js)
+   Columnas "Pendiente sem. anteriores" y "A PAGAR" y fila TOTAL del cuadrante.
+   ============================================================================= */
+.pending-hours-cell,
+.pay-total-cell,
+.weekly-total-row td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pending-hours-cell {
+  color: var(--slate-600);
+  background: var(--slate-50);
+  white-space: nowrap;
+}
+
+.pending-hours-cell.has-pending {
+  color: var(--slate-900);
+  font-weight: 700;
+}
+
+.pending-hours-cell .pending-days {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--slate-600);
+}
+
+.pay-total-cell {
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+
+.schedule-table th.pay-total-head {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.weekly-total-row td {
+  font-weight: 800;
+  background: var(--slate-100);
+  border-top: 2px solid var(--slate-300);
+}
+
+.schedule-table td.weekly-total-label {
+  text-align: right;
+  letter-spacing: 0.04em;
+  color: var(--slate-700);
+}
+
+.weekly-total-row .pay-total-cell {
+  background: var(--accent-soft);
+}
+
+@media screen {
+  .schedule-table tr.weekly-total-row td:first-child {
+    background: var(--slate-100);
+  }
+}
+
+/* Móvil: tarjetas. Pendiente y A pagar ocupan todo el ancho, como el total */
+@media screen and (max-width: 768px) {
+  #weekly-table-body td.pending-hours-cell,
+  #weekly-table-body td.pay-total-cell {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  #weekly-table-body td.pending-hours-cell::before,
+  #weekly-table-body td.pay-total-cell::before {
+    margin-bottom: 0;
+  }
+
+  #weekly-table-body td.pending-hours-cell .pending-days {
+    display: inline;
+    margin-left: 6px;
+  }
+
+  #weekly-table-body td.pay-total-cell {
+    font-size: var(--fs-md);
+    background: var(--accent-soft);
+  }
+
+  #weekly-table-body tr.weekly-total-row {
+    background: var(--slate-100);
+  }
+
+  #weekly-table-body tr.weekly-total-row td {
+    border-top: none;
+  }
+
+  #weekly-table-body tr.weekly-total-row td.weekly-total-label {
+    text-align: left;
+    background: transparent;
+  }
+
+  #weekly-table-body tr.weekly-total-row td.no-print {
+    display: none;
+  }
+}
+
+/* Papel: como la hoja aprobada (gris claro en Pendiente, A PAGAR en negrita y recuadrada) */
+@media print {
+  .schedule-table th:first-child,
+  .schedule-table td:first-child {
+    width: 15% !important;
+  }
+
+  .schedule-table th.pending-hours-head,
+  .schedule-table td.pending-hours-cell {
+    background: #f6f6f6 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .schedule-table td.pending-hours-cell {
+    font-weight: 400 !important;
+  }
+
+  .schedule-table td.pending-hours-cell .pending-days {
+    display: block !important;
+  }
+
+  .schedule-table th.pay-total-head,
+  .schedule-table td.pay-total-cell {
+    background: #e2e2e2 !important;
+    font-weight: 800 !important;
+    font-size: 10.5px !important;
+    border-left: 2px solid #000000 !important;
+    border-right: 2px solid #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .schedule-table tr.weekly-total-row td {
+    font-weight: 800 !important;
+    border-top: 2px solid #000000 !important;
+    background: #eeeeee !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .schedule-table tr.weekly-total-row td.weekly-total-label {
+    text-align: left !important;
+  }
+
+  .schedule-table tr.weekly-total-row td.pay-total-cell {
+    background: #e2e2e2 !important;
+    font-size: 11px !important;
+  }
+}
