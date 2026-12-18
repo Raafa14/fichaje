@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
 
-  <link rel="stylesheet" href="styles.css?v=3.0">
+  <link rel="stylesheet" href="styles.css?v=3.1">
   <!-- Firebase SDK v10 (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
@@ -272,7 +272,9 @@
                   <th>Viernes</th>
                   <th>Sábado</th>
                   <th>Domingo</th>
-                  <th>Total Horas</th>
+                  <th>Total Semana</th>
+                  <th class="pending-hours-head">Pendiente sem. anteriores</th>
+                  <th class="pay-total-head">A PAGAR</th>
                   <th class="print-only-col">Firma Encargado</th>
                   <th class="no-print">Acción</th>
                 </tr>
@@ -769,12 +771,13 @@
   <script src="js/db.js?v=2.8"></script>
   <script src="js/auth.js?v=2.8"></script>
   <script src="js/terminal.js?v=2.8"></script>
-  <script src="js/admin.js?v=2.8"></script>
+  <script src="js/admin.js?v=3.1"></script>
   <script src="js/zones.js?v=2.8"></script>
   <script src="js/print.js?v=2.8"></script>
   <script src="js/main.js?v=2.8"></script>
   <script src="js/audit.js?v=2.9"></script>
   <script src="js/dashboard.js?v=2.9"></script>
   <script src="js/secure-login.js?v=2.9"></script>
+  <script src="js/pending.js?v=3.1"></script>
 </body>
 </html>
